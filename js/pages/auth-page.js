@@ -263,9 +263,42 @@
           return;
         }
         if (res.requiresConfirmation) {
-          ok.textContent = res.message;
+          const emailSentTo = res.email || '';
+          ok.innerHTML = `
+            <div style="width:100%">
+              <div>${ui.esc(res.message)}</div>
+              <div class="row-wrap" style="margin-top:10px;gap:8px">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-resend-verify">Resend verification email</button>
+              </div>
+            </div>
+          `;
           ok.style.display = 'flex';
           e.target.reset();
+
+          const resendBtn = ok.querySelector('#btn-resend-verify');
+          const updateCooldown = () => {
+            const rem = NEST.auth.getEmailCooldownSeconds();
+            if (rem > 0) {
+              resendBtn.disabled = true;
+              resendBtn.textContent = `Resend in ${rem}s`;
+              setTimeout(updateCooldown, 1000);
+            } else {
+              resendBtn.disabled = false;
+              resendBtn.textContent = 'Resend verification email';
+            }
+          };
+          updateCooldown();
+          resendBtn.addEventListener('click', async () => {
+            resendBtn.disabled = true;
+            const r = await NEST.auth.resendConfirmation(emailSentTo);
+            if (!r.ok) {
+              err.textContent = r.error;
+              err.style.display = 'block';
+            } else {
+              ui.toast('Verification email resent! Check your inbox.', 'sage');
+            }
+            updateCooldown();
+          });
           return;
         }
         ui.toast('Household created! Welcome to NEST.', 'sage');

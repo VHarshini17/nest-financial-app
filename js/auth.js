@@ -34,6 +34,44 @@
 
   let activeSession = null;
   let recoveryMode = false;
+  let lastEmailSentAt = 0;
+  const EMAIL_COOLDOWN_MS = 60000;
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test((email || '').trim());
+  }
+
+  function getEmailCooldownSeconds() {
+    const rem = Math.ceil((EMAIL_COOLDOWN_MS - (Date.now() - lastEmailSentAt)) / 1000);
+    return rem > 0 ? rem : 0;
+  }
+
+  function formatAuthError(error) {
+    if (!error) return 'An unexpected authentication error occurred.';
+    const code = (error.code || '').toLowerCase();
+    const msg = (error.message || '').toLowerCase();
+    const status = error.status;
+
+    if (code === 'over_email_send_rate_limit' || (status === 429 && msg.includes('email')) || msg.includes('email rate limit')) {
+      return 'Email sending limit reached (Supabase default allows 2 emails/hour). Please wait before trying again, or enable Custom SMTP in your Supabase Auth settings.';
+    }
+    if (code === 'over_request_rate_limit' || status === 429) {
+      return 'Too many requests in a short time. Please wait a minute and try again.';
+    }
+    if (code === 'email_address_invalid' || code === 'validation_failed' || msg.includes('invalid format') || msg.includes('unable to validate email')) {
+      return 'Please enter a valid email address with a real domain (e.g. name@example.com).';
+    }
+    if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) {
+      return 'Please confirm your email address using the verification link sent to your inbox before logging in.';
+    }
+    if (code === 'user_already_exists' || msg.includes('already registered') || msg.includes('already exists')) {
+      return 'An account with this email is already registered. Please log in instead.';
+    }
+    if (code === 'invalid_credentials' || msg.includes('invalid login credentials')) {
+      return 'Incorrect email or password. Please check your credentials and try again.';
+    }
+    return error.message || 'Authentication failed. Please try again.';
+  }
 
   const DEMO_ACCOUNTS = [
     {
@@ -259,14 +297,7 @@
     });
 
     if (error) {
-      const msg = (error.message || '').toLowerCase();
-      if (msg.includes('email not confirmed')) {
-        return { ok: false, error: 'Please confirm your email address using the verification link sent to your inbox before logging in.' };
-      }
-      if (msg.includes('invalid login credentials')) {
-        return { ok: false, error: 'Incorrect email or password. Please check your credentials and try again.' };
-      }
-      return { ok: false, error: error.message || 'Unable to sign in.' };
+      return { ok: false, error: formatAuthError(error) };
     }
 
     try {
@@ -292,6 +323,13 @@
     if (!cleanName || !norm || !password || password.length < 6) {
       return { ok: false, error: 'Please complete all fields (password minimum 6 characters).' };
     }
+    if (!isValidEmail(norm)) {
+      return { ok: false, error: 'Please enter a valid email address (e.g. name@example.com).' };
+    }
+    const cd = getEmailCooldownSeconds();
+    if (cd > 0) {
+      return { ok: false, error: `Please wait ${cd}s before requesting another verification email.` };
+    }
 
     const { data, error } = await NEST.sb.auth.signUp({
       email: norm,
@@ -307,11 +345,7 @@
     });
 
     if (error) {
-      const msg = (error.message || '').toLowerCase();
-      if (msg.includes('already registered') || msg.includes('already exists')) {
-        return { ok: false, error: 'An account with this email is already registered. Please log in instead.' };
-      }
-      return { ok: false, error: error.message || 'Could not create account.' };
+      return { ok: false, error: formatAuthError(error) };
     }
 
     // Supabase returns identities: [] when email already exists and confirmation is enabled
@@ -321,10 +355,12 @@
 
     // If email confirmation is required, session will be null until confirmed
     if (!data.session) {
+      lastEmailSentAt = Date.now();
       return {
         ok: true,
         requiresConfirmation: true,
-        message: `Account created for ${norm}! Please check your email inbox and click the confirmation link before logging in.`
+        email: norm,
+        message: `Account created for ${norm}! Please check your email inbox and click the verification link before logging in.`
       };
     }
 
@@ -344,14 +380,34 @@
     }
   }
 
+  async function resendConfirmation(email) {
+    if (!NEST.sb) return { ok: false, error: 'Authentication service unavailable.' };
+    const norm = (email || '').trim().toLowerCase();
+    if (!isValidEmail(norm)) return { ok: false, error: 'Please enter a valid email address.' };
+    const cd = getEmailCooldownSeconds();
+    if (cd > 0) return { ok: false, error: `Please wait ${cd}s before resending.` };
+
+    const { error } = await NEST.sb.auth.resend({
+      type: 'signup',
+      email: norm,
+      options: { emailRedirectTo: getRedirectUrl() }
+    });
+    if (error) return { ok: false, error: formatAuthError(error) };
+    lastEmailSentAt = Date.now();
+    return { ok: true };
+  }
+
   async function requestPasswordReset(email) {
     if (!NEST.sb) return { ok: false, error: 'Authentication service unavailable.' };
     const norm = (email || '').trim().toLowerCase();
-    if (!norm) return { ok: false, error: 'Please enter your registered email address.' };
+    if (!isValidEmail(norm)) return { ok: false, error: 'Please enter a valid email address.' };
+    const cd = getEmailCooldownSeconds();
+    if (cd > 0) return { ok: false, error: `Please wait ${cd}s before requesting another reset email.` };
     const { error } = await NEST.sb.auth.resetPasswordForEmail(norm, {
       redirectTo: getRedirectUrl()
     });
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: formatAuthError(error) };
+    lastEmailSentAt = Date.now();
     return { ok: true };
   }
 
@@ -456,6 +512,8 @@
     getHouseholdAccounts,
     login,
     registerHousehold,
+    resendConfirmation,
+    getEmailCooldownSeconds,
     requestPasswordReset,
     completePasswordReset,
     updatePassword,
