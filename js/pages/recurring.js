@@ -23,12 +23,6 @@
             <input name="name" class="input" placeholder="e.g. Electricity Bill, Internet, Rent, Insurance" value="${ui.esc(editItem?.name || '')}" required />
           </div>
           <div class="field">
-            <label>Category</label>
-            <select name="category" class="select">
-              ${ui.EXPENSE_CATEGORIES.map(c => `<option value="${c}" ${(editItem?.category || 'Utilities') === c ? 'selected' : ''}>${c}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field">
             <label>Estimated amount (${ui.getCurrency().symbol})</label>
             <input name="amount" type="number" min="1" step="0.01" class="input" value="${editItem?.amount || ''}" required />
           </div>
@@ -78,7 +72,7 @@
           const fd = new FormData(e.target);
           const payload = {
             name: fd.get('name').trim(),
-            category: fd.get('category'),
+            category: editItem?.category || '',
             amount: Number(fd.get('amount')),
             frequency: fd.get('frequency'),
             nextDueDate: fd.get('nextDueDate'),
@@ -203,7 +197,7 @@
               ${ui.renderAvatar(m?.avatar, m?.name, 'md')}
               <div>
                 <h4>${ui.esc(rp.name)}</h4>
-                <div style="font-size:0.78rem;color:var(--text-tertiary)">${ui.esc(rp.category)} · ${ui.esc(rp.frequency)} · ${ui.esc(m?.name || '')}</div>
+                <div style="font-size:0.78rem;color:var(--text-tertiary)">${ui.esc(rp.frequency)} · ${ui.esc(m?.name || '')}</div>
               </div>
             </div>
             <span class="badge ${isCompleted ? 'badge-sage' : 'badge-amber'}">

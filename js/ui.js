@@ -20,27 +20,11 @@
     { id: 'avatar-m4', label: 'Wavy Hair', group: 'Male', src: 'assets/avatars/avatar-m4.png', ring: '#E3E0EA' }
   ];
 
-  const EXPENSE_CATEGORIES = [
-    'Groceries', 'Household', 'Utilities', 'Transport',
-    'Education', 'Healthcare', 'Shopping', 'Other'
-  ];
-
-  const CATEGORY_COLORS = {
-    Groceries: '#382A24',
-    Household: '#C5A059',
-    Utilities: '#49715B',
-    Transport: '#8A705C',
-    Education: '#6E5D53',
-    Healthcare: '#994D4D',
-    Shopping: '#B08B6E',
-    Other: '#C9BBA9'
-  };
-
   const PAYMENT_METHODS = [
     'Cash',
     'Bank / Net Banking / Bank Transfer',
     'UPI',
-    'Debit or Credit Card'
+    'Debit / Credit Card'
   ];
 
   const PAYMENT_METHOD_COLORS = {
@@ -48,6 +32,7 @@
     'Bank / Net Banking / Bank Transfer': '#382A24',
     'Bank / Net Banking': '#382A24',
     'UPI': '#49715B',
+    'Debit / Credit Card': '#C5A059',
     'Debit or Credit Card': '#C5A059',
     'Card (Debit / Credit)': '#C5A059'
   };
@@ -360,8 +345,6 @@
 
   NEST.ui = {
     AVATAR_CATALOG,
-    EXPENSE_CATEGORIES,
-    CATEGORY_COLORS,
     PAYMENT_METHODS,
     PAYMENT_METHOD_COLORS,
     INVESTMENT_TYPES,

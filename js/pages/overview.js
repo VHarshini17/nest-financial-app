@@ -11,10 +11,15 @@
 
   let filterPeriod = 'month';
   let filterMember = '';
-  let filterCategory = '';
   let filterMethod = '';
   let comparePrev = true;
   let showReportPreview = false;
+
+  function normalizeMethod(pm) {
+    if (pm === 'Bank / Net Banking') return 'Bank / Net Banking / Bank Transfer';
+    if (pm === 'Card (Debit / Credit)' || pm === 'Debit or Credit Card') return 'Debit / Credit Card';
+    return pm || 'UPI';
+  }
 
   function getMonthsForPeriod(refMonth, period) {
     if (period === 'month') return [refMonth];
@@ -34,15 +39,15 @@
     return NEST.store.getAvailableMonths().filter(x => x.startsWith(`${y - 1}-`));
   }
 
-  function openCategoryDrilldown(category, months) {
+  function openMethodDrilldown(methodLabel, months) {
     const ui = NEST.ui;
     const rows = NEST.store.getVisibleExpenses({})
-      .filter(e => months.includes(e.month) && e.category === category && (!filterMember || e.paidBy === filterMember) && (!filterMethod || e.paymentMethod === filterMethod))
+      .filter(e => months.includes(e.month) && normalizeMethod(e.paymentMethod) === methodLabel && (!filterMember || e.paidBy === filterMember))
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const total = rows.reduce((s, r) => s + Number(r.amount), 0);
 
     ui.openModal({
-      title: `${category} Expenses`,
+      title: `${methodLabel} Expenses`,
       subtitle: `${rows.length} record${rows.length === 1 ? '' : 's'} · Total ${ui.moneyPlain(total)}`,
       size: 'lg',
       bodyHtml: `
@@ -57,7 +62,7 @@
                     <td>${ui.formatDate(e.date)}</td>
                     <td><strong>${ui.esc(e.description)}</strong>${e.note ? `<div style="font-size:0.74rem;color:var(--text-tertiary)">${ui.esc(e.note)}</div>` : ''}</td>
                     <td>${ui.renderMemberChip(m, 'xs')}</td>
-                    <td>${ui.esc(e.paymentMethod)}</td>
+                    <td>${ui.esc(normalizeMethod(e.paymentMethod))}</td>
                     <td class="num" style="font-weight:650">${ui.money(e.amount)}</td>
                   </tr>
                 `;
@@ -87,7 +92,7 @@
     const trendMonths = [-5, -4, -3, -2, -1, 0].map(d => ui.shiftMonth(refMonth, d));
 
     const filterInc = (list) => list.filter(i => !filterMember || i.memberId === filterMember);
-    const filterExp = (list) => list.filter(e => (!filterMember || e.paidBy === filterMember) && (!filterCategory || e.category === filterCategory) && (!filterMethod || e.paymentMethod === filterMethod));
+    const filterExp = (list) => list.filter(e => (!filterMember || e.paidBy === filterMember) && (!filterMethod || normalizeMethod(e.paymentMethod) === filterMethod));
 
     const allIncome = canInc ? filterInc(NEST.store.getVisibleIncome({})) : [];
     const allExpenses = canExp ? filterExp(NEST.store.getVisibleExpenses({})) : [];
@@ -113,22 +118,18 @@
     const trendExpVals = trendMonths.map(m => sumAmt(allExpenses.filter(e => e.month === m)));
     const trendSavVals = trendMonths.map((_, idx) => trendIncVals[idx] - trendExpVals[idx]);
 
-    const byCat = {};
     const byMethod = {};
     const byMemInc = {};
     const byMemExp = {};
     periodExp.forEach(e => {
-      byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount);
-      byMethod[e.paymentMethod] = (byMethod[e.paymentMethod] || 0) + Number(e.amount);
+      const pm = normalizeMethod(e.paymentMethod);
+      byMethod[pm] = (byMethod[pm] || 0) + Number(e.amount);
       byMemExp[e.paidBy] = (byMemExp[e.paidBy] || 0) + Number(e.amount);
     });
     periodInc.forEach(i => {
       byMemInc[i.memberId] = (byMemInc[i.memberId] || 0) + Number(i.amount);
     });
 
-    const catItems = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({
-      label, value, color: ui.CATEGORY_COLORS[label] || '#8A705C'
-    }));
     const methodItems = Object.entries(byMethod).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({
       label, value, color: ui.PAYMENT_METHOD_COLORS[label] || '#8A705C'
     }));
@@ -174,11 +175,7 @@
                 <option value="">All family members</option>
                 ${members.map(m => `<option value="${m.id}" ${filterMember === m.id ? 'selected' : ''}>${ui.esc(m.name)}</option>`).join('')}
               </select>
-              <select class="select select-sm" id="ov-cat" style="width:auto;min-width:140px">
-                <option value="">All categories</option>
-                ${ui.EXPENSE_CATEGORIES.map(c => `<option value="${c}" ${filterCategory === c ? 'selected' : ''}>${c}</option>`).join('')}
-              </select>
-              <select class="select select-sm" id="ov-method" style="width:auto;min-width:145px">
+              <select class="select select-sm" id="ov-method" style="width:auto;min-width:155px">
                 <option value="">All payment methods</option>
                 ${ui.PAYMENT_METHODS.map(pm => `<option value="${pm}" ${filterMethod === pm ? 'selected' : ''}>${pm}</option>`).join('')}
               </select>
@@ -186,7 +183,7 @@
                 <input type="checkbox" id="ov-compare" ${comparePrev ? 'checked' : ''} />
                 <span style="font-size:0.8rem">Compare period</span>
               </label>
-              ${(filterMember || filterCategory || filterMethod) ? `<button class="btn btn-ghost btn-sm" id="ov-reset">Reset</button>` : ''}
+              ${(filterMember || filterMethod) ? `<button class="btn btn-ghost btn-sm" id="ov-reset">Reset</button>` : ''}
             </div>
           </div>
         </div>
@@ -232,65 +229,54 @@
           </div>
         </div>
 
-        <!-- Charts: Expense Category Breakdown & Payment Methods -->
+        <!-- Charts: Payment Methods & Member-wise Contributions -->
         <div class="grid-2 no-print">
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Expense Category Breakdown</div>
-                <div class="card-subtitle">Click any slice or category to view transactions</div>
-              </div>
-            </div>
-            <div id="ov-cat-donut"></div>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <div>
                 <div class="card-title">Payment Method Breakdown</div>
-                <div class="card-subtitle">Cash, Bank Transfer, UPI & Debit/Credit Card</div>
+                <div class="card-subtitle">Click any slice to inspect transactions by method</div>
               </div>
             </div>
             <div id="ov-method-donut"></div>
           </div>
-        </div>
-
-        <!-- Member-wise Contributions -->
-        <div class="card no-print">
-          <div class="card-header">
-            <div>
-              <div class="card-title">Member-wise Contributions</div>
-              <div class="card-subtitle">Subject to household permissions</div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Member-wise Contributions</div>
+                <div class="card-subtitle">Subject to household permissions</div>
+              </div>
             </div>
-          </div>
-          ${memberRows.length ? `
-            <div class="grid-2" style="gap:12px">
-              ${memberRows.map(m => {
-                const mi = byMemInc[m.id] || 0;
-                const me = byMemExp[m.id] || 0;
-                const iPct = totInc > 0 ? (mi / totInc) * 100 : 0;
-                const ePct = totExp > 0 ? (me / totExp) * 100 : 0;
-                return `
-                  <div class="member-analysis-card">
-                    ${ui.renderAvatar(m.avatar, m.name, 'md')}
-                    <div class="member-analysis-bars">
-                      <div class="row-between">
-                        <strong style="font-size:0.9rem">${ui.esc(m.name)}</strong>
-                        <span style="font-size:0.74rem;color:var(--text-tertiary)">${ui.esc(m.relationship)}</span>
+            ${memberRows.length ? `
+              <div class="stack-sm">
+                ${memberRows.map(m => {
+                  const mi = byMemInc[m.id] || 0;
+                  const me = byMemExp[m.id] || 0;
+                  const iPct = totInc > 0 ? (mi / totInc) * 100 : 0;
+                  const ePct = totExp > 0 ? (me / totExp) * 100 : 0;
+                  return `
+                    <div class="member-analysis-card">
+                      ${ui.renderAvatar(m.avatar, m.name, 'md')}
+                      <div class="member-analysis-bars">
+                        <div class="row-between">
+                          <strong style="font-size:0.9rem">${ui.esc(m.name)}</strong>
+                          <span style="font-size:0.74rem;color:var(--text-tertiary)">${ui.esc(m.relationship)}</span>
+                        </div>
+                        ${canInc && mi > 0 ? `
+                          <div style="font-size:0.78rem;color:var(--text-secondary)">Income: <strong style="color:var(--sage)">${ui.money(mi)}</strong> (${iPct.toFixed(0)}%)</div>
+                          <div class="progress" style="height:6px"><div class="progress-fill sage" style="width:${iPct.toFixed(1)}%"></div></div>
+                        ` : ''}
+                        ${canExp && me > 0 ? `
+                          <div style="font-size:0.78rem;color:var(--text-secondary)">Expenses Paid: <strong>${ui.money(me)}</strong> (${ePct.toFixed(0)}%)</div>
+                          <div class="progress" style="height:6px"><div class="progress-fill" style="width:${ePct.toFixed(1)}%"></div></div>
+                        ` : ''}
                       </div>
-                      ${canInc && mi > 0 ? `
-                        <div style="font-size:0.78rem;color:var(--text-secondary)">Income: <strong style="color:var(--sage)">${ui.money(mi)}</strong> (${iPct.toFixed(0)}%)</div>
-                        <div class="progress" style="height:6px"><div class="progress-fill sage" style="width:${iPct.toFixed(1)}%"></div></div>
-                      ` : ''}
-                      ${canExp && me > 0 ? `
-                        <div style="font-size:0.78rem;color:var(--text-secondary)">Expenses Paid: <strong>${ui.money(me)}</strong> (${ePct.toFixed(0)}%)</div>
-                        <div class="progress" style="height:6px"><div class="progress-fill" style="width:${ePct.toFixed(1)}%"></div></div>
-                      ` : ''}
                     </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          ` : `<p style="font-size:0.85rem;color:var(--text-tertiary)">No member-wise records for the selected filters.</p>`}
+                  `;
+                }).join('')}
+              </div>
+            ` : `<p style="font-size:0.85rem;color:var(--text-tertiary)">No member-wise records for the selected filters.</p>`}
+          </div>
         </div>
 
         <!-- Printable PDF Report Container (always available for window.print(), visible when toggled) -->
@@ -326,17 +312,12 @@
     }
 
     if (canExp) {
-      NEST.charts.renderDonut(container.querySelector('#ov-cat-donut'), {
-        items: catItems,
-        centerLabel: 'Expenses',
-        onSegmentClick: (slice) => openCategoryDrilldown(slice.label, activeMonths)
-      });
       NEST.charts.renderDonut(container.querySelector('#ov-method-donut'), {
         items: methodItems,
-        centerLabel: 'Methods'
+        centerLabel: 'Methods',
+        onSegmentClick: (slice) => openMethodDrilldown(slice.label, activeMonths)
       });
     } else {
-      container.querySelector('#ov-cat-donut').innerHTML = `<p style="font-size:0.85rem;color:var(--text-tertiary)">Restricted by permissions.</p>`;
       container.querySelector('#ov-method-donut').innerHTML = `<p style="font-size:0.85rem;color:var(--text-tertiary)">Restricted by permissions.</p>`;
     }
 
@@ -351,10 +332,9 @@
       if (el) el.addEventListener('change', (e) => { fn(e.target.value); NEST.pages.overview(container); });
     };
     bindSel('#ov-member', v => filterMember = v);
-    bindSel('#ov-cat', v => filterCategory = v);
     bindSel('#ov-method', v => filterMethod = v);
     const rst = container.querySelector('#ov-reset');
-    if (rst) rst.addEventListener('click', () => { filterMember = ''; filterCategory = ''; filterMethod = ''; NEST.pages.overview(container); });
+    if (rst) rst.addEventListener('click', () => { filterMember = ''; filterMethod = ''; NEST.pages.overview(container); });
 
     container.querySelector('#ov-toggle-preview').addEventListener('click', () => {
       showReportPreview = !showReportPreview;

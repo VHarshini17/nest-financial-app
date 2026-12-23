@@ -60,10 +60,8 @@
     const expenses = canExp ? NEST.store.getVisibleExpenses({ month }) : [];
     const totalExpenses = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
 
-    const byCategory = {};
     const byMethod = {};
     expenses.forEach(e => {
-      byCategory[e.category] = (byCategory[e.category] || 0) + Number(e.amount);
       byMethod[e.paymentMethod] = (byMethod[e.paymentMethod] || 0) + Number(e.amount);
     });
 
@@ -84,7 +82,7 @@
       income, totalIncome,
       expenses, totalExpenses,
       remainingBalance: totalIncome - totalExpenses,
-      byCategory, byMethod, loans, pendingBills, completedBills,
+      byMethod, loans, pendingBills, completedBills,
       savingsGoals, savingsInMonth
     };
   }
@@ -124,7 +122,6 @@
     const expRows = r.expenses.map(e => [
       cell(e.date),
       cell(e.description),
-      cell(e.category),
       cell(r.memberName(e.paidBy)),
       cell(e.forType === 'household' ? 'Entire Household' : (e.forMembers || []).map(r.memberName).join(', ')),
       cell(e.paymentMethod),
@@ -132,8 +129,8 @@
       cell(e.note || '')
     ]);
     const expFoot = r.expenses.length ? [[
-      cell('TOTAL EXPENSES', 'String', 'Bold'), cell(''), cell(''), cell(''), cell(''), cell(''),
-      formulaCell(`=SUM(R2C7:R${r.expenses.length + 1}C7)`, 'CurrencyBold'), cell('')
+      cell('TOTAL EXPENSES', 'String', 'Bold'), cell(''), cell(''), cell(''), cell(''),
+      formulaCell(`=SUM(R2C6:R${r.expenses.length + 1}C6)`, 'CurrencyBold'), cell('')
     ]] : [];
 
     const loanRows = [];
@@ -180,7 +177,7 @@
   </Styles>
   ${buildWorksheet('Summary', ['Metric', 'Value'], summaryRows, [], false)}
   ${buildWorksheet('Income', ['Date / Month', 'Source', 'Type', 'Contributor', 'Amount', 'Note'], incRows, incFoot)}
-  ${buildWorksheet('Expenses', ['Date', 'Description', 'Category', 'Paid By', 'Expense For', 'Payment Method', 'Amount', 'Note'], expRows, expFoot)}
+  ${buildWorksheet('Expenses', ['Date', 'Description', 'Paid By', 'Expense For', 'Payment Method', 'Amount', 'Note'], expRows, expFoot)}
   ${buildWorksheet('Loans', ['Loan Name', 'Lender', 'Due Date', 'Paid Date', 'Status', 'EMI Amount', 'Outstanding Balance'], loanRows)}
   ${buildWorksheet('Savings', ['Date', 'Goal', 'Contributor', 'Amount', 'Note'], savRows)}
 </Workbook>`;
@@ -201,9 +198,6 @@
   function renderPrintableReportHtml(month) {
     const r = collectReportData(month);
     const ui = NEST.ui;
-    const catItems = Object.entries(r.byCategory)
-      .sort((a, b) => b[1] - a[1])
-      .map(([label, value]) => ({ label, value, color: ui.CATEGORY_COLORS[label] || '#8A705C' }));
     const methodItems = Object.entries(r.byMethod)
       .sort((a, b) => b[1] - a[1])
       .map(([label, value]) => ({ label, value, color: ui.PAYMENT_METHOD_COLORS[label] || '#8A705C' }));
@@ -269,19 +263,11 @@
 
         ${r.canExp ? `
         <div class="report-section">
-          <div class="report-section-title">Expense & Payment Method Charts</div>
-          <div class="grid-2" style="align-items:center">
-            <div class="row" style="gap:16px">
-              ${NEST.charts.buildStaticDonutSvg(catItems, 130)}
-              <div style="flex:1;font-size:0.8rem">
-                ${catItems.map(c => `<div class="row-between" style="padding:2px 0"><span><span class="legend-dot" style="display:inline-block;background:${c.color};margin-right:6px"></span>${ui.esc(c.label)}</span><strong>${ui.moneyPlain(c.value)}</strong></div>`).join('')}
-              </div>
-            </div>
-            <div class="row" style="gap:16px">
-              ${NEST.charts.buildStaticDonutSvg(methodItems, 130)}
-              <div style="flex:1;font-size:0.8rem">
-                ${methodItems.map(c => `<div class="row-between" style="padding:2px 0"><span><span class="legend-dot" style="display:inline-block;background:${c.color};margin-right:6px"></span>${ui.esc(c.label)}</span><strong>${ui.moneyPlain(c.value)}</strong></div>`).join('')}
-              </div>
+          <div class="report-section-title">Payment Method Breakdown</div>
+          <div class="row" style="gap:24px;align-items:center">
+            ${NEST.charts.buildStaticDonutSvg(methodItems, 140)}
+            <div style="flex:1;font-size:0.84rem">
+              ${methodItems.map(c => `<div class="row-between" style="padding:4px 0;border-bottom:1px solid var(--border-subtle)"><span><span class="legend-dot" style="display:inline-block;background:${c.color};margin-right:8px"></span>${ui.esc(c.label)}</span><strong>${ui.moneyPlain(c.value)}</strong></div>`).join('')}
             </div>
           </div>
         </div>
@@ -290,18 +276,17 @@
           <div class="report-section-title">Expense Transaction History</div>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Paid By</th><th>Method</th><th class="num">Amount</th></tr></thead>
+              <thead><tr><th>Date</th><th>Description</th><th>Paid By</th><th>Method</th><th class="num">Amount</th></tr></thead>
               <tbody>
                 ${r.expenses.length ? r.expenses.map(e => `
                   <tr>
                     <td>${ui.formatDate(e.date)}</td>
                     <td>${ui.esc(e.description)}</td>
-                    <td>${ui.esc(e.category)}</td>
                     <td>${ui.esc(r.memberName(e.paidBy))}</td>
                     <td>${ui.esc(e.paymentMethod)}</td>
                     <td class="num">${ui.moneyPlain(e.amount)}</td>
                   </tr>
-                `).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--text-tertiary)">No expenses recorded for this month.</td></tr>`}
+                `).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--text-tertiary)">No expenses recorded for this month.</td></tr>`}
               </tbody>
             </table>
           </div>

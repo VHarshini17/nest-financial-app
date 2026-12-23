@@ -26,10 +26,18 @@
     const totals = NEST.store.getMonthlyTotals(month);
     const { totalIncome, totalExpenses, remainingBalance, expenseList } = totals;
 
-    // Simple expense overview by category
-    const byCat = {};
-    expenseList.forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount); });
-    const topCategories = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    // Simple payment method overview
+    const normalizeMethod = (pm) => {
+      if (pm === 'Bank / Net Banking') return 'Bank / Net Banking / Bank Transfer';
+      if (pm === 'Card (Debit / Credit)' || pm === 'Debit or Credit Card') return 'Debit / Credit Card';
+      return pm || 'UPI';
+    };
+    const byMethod = {};
+    expenseList.forEach(e => {
+      const pm = normalizeMethod(e.paymentMethod);
+      byMethod[pm] = (byMethod[pm] || 0) + Number(e.amount);
+    });
+    const methodRows = Object.entries(byMethod).sort((a, b) => b[1] - a[1]);
 
     // Upcoming & pending payments (recurring + loan EMIs)
     const { pending: pendingRec } = NEST.store.getRecurringSections(month);
@@ -105,21 +113,21 @@
             <div class="card-header">
               <div>
                 <div class="card-title">Expense Overview</div>
-                <div class="card-subtitle">Top spending categories in ${ui.formatMonth(month)}</div>
+                <div class="card-subtitle">Payment methods used in ${ui.formatMonth(month)}</div>
               </div>
               ${canExp ? `<button class="btn btn-ghost btn-sm" onclick="NEST.navigate('expenses')">Open Expenses</button>` : ''}
             </div>
-            ${canExp ? (topCategories.length ? `
+            ${canExp ? (methodRows.length ? `
               <div class="stack-sm">
-                ${topCategories.map(([cat, amt]) => {
+                ${methodRows.map(([pm, amt]) => {
                   const pct = totalExpenses > 0 ? (amt / totalExpenses) * 100 : 0;
                   return `
                     <div>
                       <div class="row-between" style="font-size:0.84rem;margin-bottom:5px">
-                        <span class="row" style="gap:7px"><span class="legend-dot" style="background:${ui.CATEGORY_COLORS[cat] || '#8A705C'}"></span>${ui.esc(cat)}</span>
+                        <span class="row" style="gap:7px"><span class="legend-dot" style="background:${ui.PAYMENT_METHOD_COLORS[pm] || '#8A705C'}"></span>${ui.esc(pm)}</span>
                         <span><strong>${ui.money(amt)}</strong> <span style="color:var(--text-tertiary)">${pct.toFixed(0)}%</span></span>
                       </div>
-                      <div class="progress"><div class="progress-fill" style="width:${pct.toFixed(1)}%;background:${ui.CATEGORY_COLORS[cat] || '#382A24'}"></div></div>
+                      <div class="progress"><div class="progress-fill" style="width:${pct.toFixed(1)}%;background:${ui.PAYMENT_METHOD_COLORS[pm] || '#382A24'}"></div></div>
                     </div>
                   `;
                 }).join('')}
@@ -166,15 +174,15 @@
           ${canExp ? (recentTx.length ? `
             <div class="table-wrap">
               <table class="data-table">
-                <thead><tr><th>Description</th><th>Category</th><th>Paid By</th><th>Date</th><th class="num">Amount</th></tr></thead>
+                <thead><tr><th>Description</th><th>Paid By</th><th>Method</th><th>Date</th><th class="num">Amount</th></tr></thead>
                 <tbody>
                   ${recentTx.map(e => {
                     const payer = NEST.store.getMemberById(e.paidBy);
                     return `
                       <tr>
                         <td><strong>${ui.esc(e.description)}</strong></td>
-                        <td><span class="badge">${ui.esc(e.category)}</span></td>
                         <td>${ui.renderMemberChip(payer, 'xs')}</td>
+                        <td style="font-size:0.8rem;color:var(--text-secondary)">${ui.esc(normalizeMethod(e.paymentMethod))}</td>
                         <td>${ui.formatDate(e.date)}</td>
                         <td class="num" style="font-weight:650">${ui.money(e.amount)}</td>
                       </tr>

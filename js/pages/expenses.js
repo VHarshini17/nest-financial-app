@@ -1,25 +1,34 @@
 /* ============================================================================
    NEST Expense Management
-   - Paid By (single member) + Expense For (single / multiple / entire household)
-   - Separate Payment Methods (NO bank account/card numbers or PINs!)
-   - Smart Matching: Detects matching pending recurring payments or EMIs and
-     links them cleanly without creating duplicate expenses!
+   - No expense categories (uses Payment Methods only: Cash, Bank Transfer, UPI, Card)
+   - Main view: Total Expenses, Member-wise Paid Summary (with original avatars),
+     and Payment Method Breakdown
+   - Separate View Transaction History view with Month, Member & Method filters
+   - Smart Matching: Detects matching pending recurring payments or EMIs
    ============================================================================ */
 (function () {
   window.NEST = window.NEST || {};
   NEST.pages = NEST.pages || {};
 
-  let filterCategory = '';
+  let viewMode = 'summary'; // 'summary' | 'history'
+  let historyMonthFilter = null; // null = follow selectedMonth, '' = all months
   let filterMember = '';
   let filterMethod = '';
   let searchQuery = '';
 
-  function openExpenseModal(editEntry = null, presetCategory = '') {
+  function normalizeMethod(pm) {
+    if (pm === 'Bank / Net Banking') return 'Bank / Net Banking / Bank Transfer';
+    if (pm === 'Card (Debit / Credit)' || pm === 'Debit or Credit Card') return 'Debit / Credit Card';
+    return pm || 'UPI';
+  }
+
+  function openExpenseModal(editEntry = null) {
     const ui = NEST.ui;
     const members = NEST.store.getMembers();
     const isEdit = !!editEntry;
     let forType = editEntry?.forType || 'household';
     let forMembers = new Set(editEntry?.forMembers || []);
+    const curMethod = normalizeMethod(editEntry?.paymentMethod || 'UPI');
 
     ui.openModal({
       title: isEdit ? 'Edit Expense' : 'Add Expense',
@@ -29,7 +38,7 @@
         <form id="expense-form" class="form-grid">
           <div class="field span-2">
             <label>Description</label>
-            <input name="description" class="input" placeholder="e.g. Groceries, Electricity Bill, School Fees" value="${ui.esc(editEntry?.description || '')}" required />
+            <input name="description" class="input" placeholder="e.g. Monthly Groceries, Electricity Bill, School Fees" value="${ui.esc(editEntry?.description || '')}" required />
           </div>
           <div class="field">
             <label>Amount (${ui.getCurrency().symbol})</label>
@@ -39,22 +48,16 @@
             <label>Date</label>
             <input name="date" type="date" class="input" value="${editEntry?.date || (NEST.state.selectedMonth + '-23')}" required />
           </div>
-          <div class="field">
-            <label>Category</label>
-            <select name="category" class="select" required>
-              ${ui.EXPENSE_CATEGORIES.map(c => `<option value="${c}" ${(editEntry?.category || presetCategory || 'Groceries') === c ? 'selected' : ''}>${c}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field">
+          <div class="field span-2">
             <label>Payment method</label>
             <select name="paymentMethod" class="select" required>
-              ${ui.PAYMENT_METHODS.map(pm => `<option value="${pm}" ${(editEntry?.paymentMethod || 'UPI') === pm ? 'selected' : ''}>${pm}</option>`).join('')}
+              ${ui.PAYMENT_METHODS.map(pm => `<option value="${pm}" ${curMethod === pm ? 'selected' : ''}>${pm}</option>`).join('')}
             </select>
           </div>
           <div class="field span-2">
             <label>Who paid?</label>
             <div class="chip-group" id="paid-by-group">
-              ${members.map((m, idx) => {
+              ${members.map(m => {
                 const active = (editEntry?.paidBy || NEST.auth.getCurrentMemberId() || members[0]?.id) === m.id;
                 return `<button type="button" class="select-chip ${active ? 'active' : ''}" data-paid-by="${m.id}">
                   ${ui.renderAvatar(m.avatar, m.name, 'xs')}<span>${ui.esc(m.name)}</span>
@@ -85,14 +88,14 @@
           <div class="field span-2">
             <label class="check-row">
               <input type="checkbox" name="isPrivate" ${editEntry?.isPrivate ? 'checked' : ''} />
-              <span>Keep private (visible only to you and Household Admin)</span>
+              <span>Keep private (visible only to you and Household Administrator)</span>
             </label>
           </div>
         </form>
       `,
       footerHtml: `
         <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
-        <button type="submit" form="expense-form" class="btn btn-primary">${isEdit ? 'Save Changes' : 'Save Expense'}</button>
+        <button type="submit" form="expense-form" class="btn btn-gold">${isEdit ? 'Save Changes' : 'Save Expense'}</button>
       `,
       onMount: (el) => {
         const paidInput = el.querySelector('input[name="paidBy"]');
@@ -143,7 +146,7 @@
           const payload = {
             description: fd.get('description').trim(),
             amount: Number(fd.get('amount')),
-            category: fd.get('category'),
+            category: editEntry?.category || '',
             date: fd.get('date'),
             month: (fd.get('date') || '').slice(0, 7),
             paidBy: fd.get('paidBy'),
@@ -157,7 +160,7 @@
           const d = NEST.store.loadData();
           if (isEdit) {
             Object.assign(editEntry, payload);
-            NEST.store.pushActivity(`Expense updated (${payload.category})`, 'Expenses', payload.paidBy);
+            NEST.store.pushActivity(`Expense updated (${payload.description})`, 'Expenses', payload.paidBy);
             NEST.store.saveData();
             ui.closeModal();
             ui.toast('Expense updated.', 'sage');
@@ -168,10 +171,9 @@
           const newExp = { id: ui.uid('ex'), linkedType: null, linkedId: null, ...payload };
           d.expenses.unshift(newExp);
           const payer = NEST.store.getMemberById(payload.paidBy);
-          NEST.store.pushActivity(`${payload.category} expense recorded by ${payer?.name || 'member'}`, 'Expenses', payload.paidBy);
+          NEST.store.pushActivity(`Expense recorded by ${payer?.name || 'member'}`, 'Expenses', payload.paidBy);
           NEST.store.saveData();
 
-          // Smart matching check against pending recurring bills & EMIs!
           const matches = NEST.store.findPossibleScheduledMatches(payload);
           ui.closeModal();
           if (matches.length) {
@@ -211,7 +213,7 @@
                   ${m.reasons.map(r => `<span class="badge badge-blue">${ui.esc(r)}</span>`).join('')}
                 </div>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" data-confirm-link="${idx}">${ui.icon('link')} Link & Mark Paid</button>
+              <button type="button" class="btn btn-gold btn-sm" data-confirm-link="${idx}">${ui.icon('link')} Link & Mark Paid</button>
             </div>
           `).join('')}
         </div>
@@ -261,48 +263,66 @@
     }
 
     const month = NEST.state.selectedMonth;
+    const months = NEST.store.getAvailableMonths();
     const members = NEST.store.getMembers();
     const canAdd = NEST.auth.can('addExpenses');
     const canEdit = NEST.auth.can('editExpenses');
 
     const monthExpenses = NEST.store.getVisibleExpenses({ month });
-    const filtered = monthExpenses.filter(e => {
-      if (filterCategory && e.category !== filterCategory) return false;
-      if (filterMember && e.paidBy !== filterMember) return false;
-      if (filterMethod && e.paymentMethod !== filterMethod) return false;
-      if (searchQuery && !(e.description || '').toLowerCase().includes(searchQuery.toLowerCase())) return false;
-      return true;
-    });
-
     const totalMonth = monthExpenses.reduce((s, e) => s + Number(e.amount), 0);
 
-    // Check if any unlinked expenses in current month match pending bills!
     const smartSuggestions = [];
     monthExpenses.filter(e => !e.linkedType).forEach(e => {
       const m = NEST.store.findPossibleScheduledMatches(e);
       if (m.length) smartSuggestions.push({ expense: e, matches: m });
     });
 
-    const byCat = {};
     const byMethod = {};
     const byMember = {};
     monthExpenses.forEach(e => {
-      byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount);
-      byMethod[e.paymentMethod] = (byMethod[e.paymentMethod] || 0) + Number(e.amount);
-      byMember[e.paidBy] = (byMember[e.paidBy] || 0) + Number(e.amount);
+      const pm = normalizeMethod(e.paymentMethod);
+      byMethod[pm] = (byMethod[pm] || 0) + Number(e.amount);
+      if (!byMember[e.paidBy]) byMember[e.paidBy] = { total: 0, count: 0 };
+      byMember[e.paidBy].total += Number(e.amount);
+      byMember[e.paidBy].count += 1;
     });
 
-    const catEntries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
     const methodEntries = ui.PAYMENT_METHODS.map(pm => [pm, byMethod[pm] || 0]).filter(x => x[1] > 0);
+    const memberContribs = Object.entries(byMember)
+      .map(([mid, stats]) => ({ member: NEST.store.getMemberById(mid), ...stats }))
+      .filter(x => x.member && x.total > 0)
+      .sort((a, b) => b.total - a.total);
+
+    // History view dataset
+    const effHistoryMonth = historyMonthFilter === null ? month : historyMonthFilter;
+    const historyExpenses = NEST.store.getVisibleExpenses(effHistoryMonth ? { month: effHistoryMonth } : {});
+    const filteredHistory = historyExpenses.filter(e => {
+      if (filterMember && e.paidBy !== filterMember) return false;
+      if (filterMethod && normalizeMethod(e.paymentMethod) !== filterMethod) return false;
+      if (searchQuery && !(e.description || '').toLowerCase().includes(searchQuery.toLowerCase())) return false;
+      return true;
+    });
 
     container.innerHTML = `
       <div class="stack-lg">
         <div class="page-header">
           <div>
-            <h1>Expense Management</h1>
-            <p>Recorded household spending for <strong>${ui.formatMonth(month)}</strong>. Savings contributions are excluded.</p>
+            <h1>Expenses</h1>
+            <p>${viewMode === 'summary'
+              ? `Household expense contribution summary for <strong>${ui.formatMonth(month)}</strong>.`
+              : `Full expense transaction history across your household.`}</p>
           </div>
-          ${canAdd ? `<button class="btn btn-primary" id="btn-add-exp">${ui.icon('plus')} Add Expense</button>` : ''}
+          <div class="page-actions">
+            ${viewMode === 'summary'
+              ? `<button class="btn btn-secondary" id="btn-view-exp-history">${ui.icon('calendar')} View Transaction History</button>`
+              : `<button class="btn btn-secondary" id="btn-back-exp-summary">${ui.icon('chevLeft')} Back to Expenses Summary</button>`}
+            ${canAdd ? `<button class="btn btn-gold" id="btn-add-exp">${ui.icon('plus')} Add Expense</button>` : ''}
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn ${viewMode === 'summary' ? 'active' : ''}" data-exp-view="summary">Expense Summary</button>
+          <button class="tab-btn ${viewMode === 'history' ? 'active' : ''}" data-exp-view="history">View Transaction History</button>
         </div>
 
         ${smartSuggestions.length ? `
@@ -318,141 +338,164 @@
           </div>
         ` : ''}
 
-        <div class="grid-3">
-          <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Monthly Expense Total</span><span class="stat-icon">${ui.icon('expense')}</span></div>
-            <div class="stat-value">${ui.money(totalMonth)}</div>
-            <div class="stat-meta">${monthExpenses.length} transactions · Pending bills excluded</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Top Category</span><span class="stat-icon lavender">${ui.icon('budget')}</span></div>
-            <div class="stat-value" style="font-size:1.28rem">${catEntries[0] ? ui.esc(catEntries[0][0]) : '—'}</div>
-            <div class="stat-meta">${catEntries[0] ? ui.money(catEntries[0][1]) + ' (' + ((catEntries[0][1] / Math.max(totalMonth, 1)) * 100).toFixed(0) + '% of total)' : 'No expenses recorded'}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Member-wise Paid</span><span class="stat-icon sage">${ui.icon('family')}</span></div>
-            <div class="row-wrap" style="gap:10px;margin-top:2px">
-              ${Object.entries(byMember).map(([mid, amt]) => {
-                const m = NEST.store.getMemberById(mid);
-                return `<span class="row" style="gap:6px;font-size:0.8rem">${ui.renderAvatar(m?.avatar, m?.name, 'xs')}<strong>${ui.money(amt)}</strong></span>`;
-              }).join('') || '<span style="color:var(--text-tertiary);font-size:0.84rem">—</span>'}
+        ${viewMode === 'summary' ? `
+          <div class="grid-3">
+            <div class="stat-card">
+              <div class="stat-top"><span class="stat-label">Total Household Expenses</span><span class="stat-icon">${ui.icon('expense')}</span></div>
+              <div class="stat-value">${ui.money(totalMonth)}</div>
+              <div class="stat-meta">${monthExpenses.length} transactions in ${ui.formatMonthShort(month)}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-top"><span class="stat-label">Contributing Payers</span><span class="stat-icon sage">${ui.icon('family')}</span></div>
+              <div class="stat-value">${memberContribs.length}</div>
+              <div class="stat-meta">Family members who paid expenses</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-top"><span class="stat-label">Top Payment Method</span><span class="stat-icon lavender">${ui.icon('income')}</span></div>
+              <div class="stat-value" style="font-size:1.18rem">${methodEntries[0] ? ui.esc(methodEntries[0][0].split(' / ')[0]) : '—'}</div>
+              <div class="stat-meta">${methodEntries[0] ? ui.money(methodEntries[0][1]) + ' paid via this method' : 'No payments recorded'}</div>
             </div>
           </div>
-        </div>
 
-        <div class="grid-2">
-          <div class="card">
-            <div class="card-header"><div class="card-title">Category-wise Breakdown</div></div>
-            <div class="stack-sm">
-              ${catEntries.length ? catEntries.map(([cat, amt]) => {
-                const pct = totalMonth > 0 ? (amt / totalMonth) * 100 : 0;
-                return `
-                  <div>
-                    <div class="row-between" style="font-size:0.83rem;margin-bottom:4px">
-                      <span class="row" style="gap:7px"><span class="legend-dot" style="background:${ui.CATEGORY_COLORS[cat] || '#8299A8'}"></span>${ui.esc(cat)}</span>
-                      <span><strong>${ui.money(amt)}</strong> <span style="color:var(--text-tertiary)">${pct.toFixed(0)}%</span></span>
-                    </div>
-                    <div class="progress"><div class="progress-fill" style="width:${pct.toFixed(1)}%;background:${ui.CATEGORY_COLORS[cat] || '#526D7D'}"></div></div>
-                  </div>
-                `;
-              }).join('') : `<p style="font-size:0.84rem;color:var(--text-tertiary)">No category spending recorded this month.</p>`}
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-header"><div class="card-title">Payment Method Breakdown</div></div>
-            <div class="stack-sm">
-              ${methodEntries.length ? methodEntries.map(([pm, amt]) => {
-                const pct = totalMonth > 0 ? (amt / totalMonth) * 100 : 0;
-                return `
-                  <div>
-                    <div class="row-between" style="font-size:0.83rem;margin-bottom:4px">
-                      <span class="row" style="gap:7px"><span class="legend-dot" style="background:${ui.PAYMENT_METHOD_COLORS[pm] || '#8299A8'}"></span>${ui.esc(pm)}</span>
-                      <span><strong>${ui.money(amt)}</strong> <span style="color:var(--text-tertiary)">${pct.toFixed(0)}%</span></span>
-                    </div>
-                    <div class="progress"><div class="progress-fill" style="width:${pct.toFixed(1)}%;background:${ui.PAYMENT_METHOD_COLORS[pm] || '#8299A8'}"></div></div>
-                  </div>
-                `;
-              }).join('') : `<p style="font-size:0.84rem;color:var(--text-tertiary)">No payments recorded this month.</p>`}
-            </div>
-            <div class="callout info" style="margin-top:16px;font-size:0.78rem">
-              ${ui.icon('shield')}
-              <span>NEST tracks payment method categories only — never bank account numbers, card numbers, passwords or UPI PINs.</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">Transactions (${filtered.length})</div>
-          </div>
-          <div class="filter-bar">
-            <input class="input" id="exp-search" placeholder="Search description..." value="${ui.esc(searchQuery)}" style="min-width:190px" />
-            <select class="select" id="exp-cat">
-              <option value="">All categories</option>
-              ${ui.EXPENSE_CATEGORIES.map(c => `<option value="${c}" ${filterCategory === c ? 'selected' : ''}>${c}</option>`).join('')}
-            </select>
-            <select class="select" id="exp-mem">
-              <option value="">All payers</option>
-              ${members.map(m => `<option value="${m.id}" ${filterMember === m.id ? 'selected' : ''}>${ui.esc(m.name)}</option>`).join('')}
-            </select>
-            <select class="select" id="exp-method">
-              <option value="">All methods</option>
-              ${ui.PAYMENT_METHODS.map(pm => `<option value="${pm}" ${filterMethod === pm ? 'selected' : ''}>${pm}</option>`).join('')}
-            </select>
-            ${(filterCategory || filterMember || filterMethod || searchQuery) ? `<button class="btn btn-ghost btn-sm" id="exp-reset">Reset</button>` : ''}
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Description</th>
-                  <th>Category</th>
-                  <th>Paid By</th>
-                  <th>For</th>
-                  <th>Method</th>
-                  <th>Date</th>
-                  <th class="num">Amount</th>
-                  ${canEdit ? `<th class="num">Actions</th>` : ''}
-                </tr>
-              </thead>
-              <tbody>
-                ${filtered.length ? filtered.map(e => {
-                  const payer = NEST.store.getMemberById(e.paidBy);
-                  const forHtml = e.forType === 'household'
-                    ? `<span class="badge badge-blue">Household</span>`
-                    : `<div class="avatar-stack">${(e.forMembers || []).map(mid => {
-                        const fm = NEST.store.getMemberById(mid);
-                        return fm ? ui.renderAvatar(fm.avatar, fm.name, 'xs') : '';
-                      }).join('')}</div>`;
-                  return `
-                    <tr>
-                      <td>
-                        <div style="font-weight:600">${ui.esc(e.description)} ${e.isPrivate ? `<span class="badge">${ui.icon('lock')}</span>` : ''} ${e.linkedType ? `<span class="badge badge-sage" title="Linked to ${e.linkedType}">${ui.icon('link')} ${ui.esc(e.linkedType)}</span>` : ''}</div>
-                        ${e.note ? `<div style="font-size:0.74rem;color:var(--text-tertiary)">${ui.esc(e.note)}</div>` : ''}
-                      </td>
-                      <td><span class="badge">${ui.esc(e.category)}</span></td>
-                      <td>${ui.renderMemberChip(payer, 'xs')}</td>
-                      <td>${forHtml}</td>
-                      <td style="font-size:0.8rem;color:var(--text-secondary)">${ui.esc(e.paymentMethod)}</td>
-                      <td style="white-space:nowrap">${ui.formatDate(e.date)}</td>
-                      <td class="num" style="font-weight:650">${ui.money(e.amount)}</td>
-                      ${canEdit ? `
-                        <td class="num">
-                          <div class="row" style="justify-content:flex-end;gap:2px">
-                            <button class="btn-icon-sm" data-edit-exp="${e.id}" title="Edit">${ui.icon('edit')}</button>
-                            <button class="btn-icon-sm danger" data-del-exp="${e.id}" title="Delete">${ui.icon('trash')}</button>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Member-wise Payments</div>
+                  <div class="card-subtitle">How much each family member paid in ${ui.formatMonth(month)}</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-open-exp-history-inline">View Transaction History →</button>
+              </div>
+              ${memberContribs.length ? `
+                <div class="stack-sm">
+                  ${memberContribs.map(({ member, total, count }) => {
+                    const pct = totalMonth > 0 ? (total / totalMonth) * 100 : 0;
+                    return `
+                      <div class="tx-highlight-row expense">
+                        ${ui.renderAvatar(member.avatar, member.name, 'md')}
+                        <div style="flex:1;min-width:0">
+                          <div class="row-between" style="margin-bottom:5px">
+                            <strong>${ui.esc(member.name)} <span style="font-size:0.75rem;color:var(--text-tertiary);font-weight:400">(${count} tx)</span></strong>
+                            <span><strong>${ui.money(total)}</strong> <span style="font-size:0.75rem;color:var(--text-tertiary)">${pct.toFixed(0)}%</span></span>
                           </div>
-                        </td>
-                      ` : ''}
-                    </tr>
+                          <div class="progress"><div class="progress-fill" style="width:${pct.toFixed(1)}%"></div></div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `<div class="empty-state" style="padding:24px"><p style="margin:0">No expenses recorded in ${ui.formatMonth(month)} yet.</p></div>`}
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Payment Method Breakdown</div>
+                  <div class="card-subtitle">Cash, Bank Transfer, UPI & Debit / Credit Card</div>
+                </div>
+              </div>
+              <div class="stack-sm">
+                ${methodEntries.length ? methodEntries.map(([pm, amt]) => {
+                  const pct = totalMonth > 0 ? (amt / totalMonth) * 100 : 0;
+                  return `
+                    <div>
+                      <div class="row-between" style="font-size:0.84rem;margin-bottom:5px">
+                        <span class="row" style="gap:7px"><span class="legend-dot" style="background:${ui.PAYMENT_METHOD_COLORS[pm] || '#8A705C'}"></span>${ui.esc(pm)}</span>
+                        <span><strong>${ui.money(amt)}</strong> <span style="color:var(--text-tertiary)">${pct.toFixed(0)}%</span></span>
+                      </div>
+                      <div class="progress"><div class="progress-fill" style="width:${pct.toFixed(1)}%;background:${ui.PAYMENT_METHOD_COLORS[pm] || '#382A24'}"></div></div>
+                    </div>
                   `;
-                }).join('') : `<tr><td colspan="${canEdit ? 8 : 7}"><div class="empty-state" style="padding:26px"><p style="margin:0">No expenses match your filters.</p></div></td></tr>`}
-              </tbody>
-            </table>
+                }).join('') : `<p style="font-size:0.84rem;color:var(--text-tertiary)">No payments recorded this month.</p>`}
+              </div>
+              <div class="callout info" style="margin-top:16px;font-size:0.78rem">
+                ${ui.icon('shield')}
+                <span>NEST tracks payment method types only — never bank account numbers, card numbers, passwords or UPI PINs.</span>
+              </div>
+            </div>
           </div>
-        </div>
+        ` : `
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Expense Transaction History (${filteredHistory.length})</div>
+            </div>
+            <div class="filter-bar">
+              <input class="input" id="exp-search" placeholder="Search description..." value="${ui.esc(searchQuery)}" style="min-width:180px" />
+              <select class="select" id="exp-month">
+                <option value="" ${effHistoryMonth === '' ? 'selected' : ''}>All months</option>
+                ${months.map(m => `<option value="${m}" ${effHistoryMonth === m ? 'selected' : ''}>${ui.formatMonth(m)}</option>`).join('')}
+              </select>
+              <select class="select" id="exp-mem">
+                <option value="">All family members</option>
+                ${members.map(m => `<option value="${m.id}" ${filterMember === m.id ? 'selected' : ''}>${ui.esc(m.name)}</option>`).join('')}
+              </select>
+              <select class="select" id="exp-method">
+                <option value="">All payment methods</option>
+                ${ui.PAYMENT_METHODS.map(pm => `<option value="${pm}" ${filterMethod === pm ? 'selected' : ''}>${pm}</option>`).join('')}
+              </select>
+              ${(filterMember || filterMethod || searchQuery || effHistoryMonth !== month) ? `<button class="btn btn-ghost btn-sm" id="exp-reset">Reset</button>` : ''}
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Who Paid</th>
+                    <th>For</th>
+                    <th>Payment Method</th>
+                    <th class="num">Amount</th>
+                    ${canEdit ? `<th class="num">Actions</th>` : ''}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filteredHistory.length ? filteredHistory.map(e => {
+                    const payer = NEST.store.getMemberById(e.paidBy);
+                    const forHtml = e.forType === 'household'
+                      ? `<span class="badge badge-blue">Household</span>`
+                      : `<div class="avatar-stack">${(e.forMembers || []).map(mid => {
+                          const fm = NEST.store.getMemberById(mid);
+                          return fm ? ui.renderAvatar(fm.avatar, fm.name, 'xs') : '';
+                        }).join('')}</div>`;
+                    return `
+                      <tr>
+                        <td style="white-space:nowrap">${ui.formatDate(e.date)}</td>
+                        <td>
+                          <div style="font-weight:600">${ui.esc(e.description)} ${e.isPrivate ? `<span class="badge">${ui.icon('lock')}</span>` : ''} ${e.linkedType ? `<span class="badge badge-sage" title="Linked to ${e.linkedType}">${ui.icon('link')} ${ui.esc(e.linkedType)}</span>` : ''}</div>
+                          ${e.note ? `<div style="font-size:0.74rem;color:var(--text-tertiary)">${ui.esc(e.note)}</div>` : ''}
+                        </td>
+                        <td>${ui.renderMemberChip(payer, 'xs')}</td>
+                        <td>${forHtml}</td>
+                        <td style="font-size:0.8rem;color:var(--text-secondary)">${ui.esc(normalizeMethod(e.paymentMethod))}</td>
+                        <td class="num" style="font-weight:650">${ui.money(e.amount)}</td>
+                        ${canEdit ? `
+                          <td class="num">
+                            <div class="row" style="justify-content:flex-end;gap:2px">
+                              <button class="btn-icon-sm" data-edit-exp="${e.id}" title="Edit">${ui.icon('edit')}</button>
+                              <button class="btn-icon-sm danger" data-del-exp="${e.id}" title="Delete">${ui.icon('trash')}</button>
+                            </div>
+                          </td>
+                        ` : ''}
+                      </tr>
+                    `;
+                  }).join('') : `<tr><td colspan="${canEdit ? 7 : 6}"><div class="empty-state" style="padding:26px"><p style="margin:0">No expenses match your filters.</p></div></td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `}
       </div>
     `;
+
+    container.querySelectorAll('[data-exp-view]').forEach(btn => {
+      btn.addEventListener('click', () => { viewMode = btn.dataset.expView; NEST.pages.expenses(container); });
+    });
+    const toHist = container.querySelector('#btn-view-exp-history');
+    if (toHist) toHist.addEventListener('click', () => { viewMode = 'history'; NEST.pages.expenses(container); });
+    const toHistIn = container.querySelector('#btn-open-exp-history-inline');
+    if (toHistIn) toHistIn.addEventListener('click', () => { viewMode = 'history'; NEST.pages.expenses(container); });
+    const backSum = container.querySelector('#btn-back-exp-summary');
+    if (backSum) backSum.addEventListener('click', () => { viewMode = 'summary'; NEST.pages.expenses(container); });
 
     const addBtn = container.querySelector('#btn-add-exp');
     if (addBtn) addBtn.addEventListener('click', () => openExpenseModal());
@@ -464,17 +507,17 @@
       const el = container.querySelector(id);
       if (el) el.addEventListener('change', (e) => { fn(e.target.value); NEST.pages.expenses(container); });
     };
-    bind('#exp-cat', v => filterCategory = v);
+    bind('#exp-month', v => historyMonthFilter = v);
     bind('#exp-mem', v => filterMember = v);
     bind('#exp-method', v => filterMethod = v);
     const sEl = container.querySelector('#exp-search');
     if (sEl) sEl.addEventListener('input', (e) => { searchQuery = e.target.value; NEST.pages.expenses(container); const ni = container.querySelector('#exp-search'); if (ni) { ni.focus(); ni.setSelectionRange(searchQuery.length, searchQuery.length); } });
     const resetBtn = container.querySelector('#exp-reset');
-    if (resetBtn) resetBtn.addEventListener('click', () => { filterCategory = ''; filterMember = ''; filterMethod = ''; searchQuery = ''; NEST.pages.expenses(container); });
+    if (resetBtn) resetBtn.addEventListener('click', () => { historyMonthFilter = null; filterMember = ''; filterMethod = ''; searchQuery = ''; NEST.pages.expenses(container); });
 
     container.querySelectorAll('[data-edit-exp]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const entry = monthExpenses.find(x => x.id === btn.dataset.editExp);
+        const entry = filteredHistory.find(x => x.id === btn.dataset.editExp);
         if (entry) openExpenseModal(entry);
       });
     });
@@ -499,4 +542,3 @@
     });
   };
 })();
-
