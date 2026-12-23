@@ -1,0 +1,59 @@
+/* ============================================================================
+   NEST Print / PDF Report Stylesheet
+   ============================================================================ */
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body, html {
+    background: #FFFFFF !important;
+    color: #243642 !important;
+    font-size: 11px !important;
+  }
+
+  .sidebar,
+  .topbar,
+  .sidebar-backdrop,
+  .no-print,
+  .toast-container,
+  .chart-tooltip,
+  .modal-overlay {
+    display: none !important;
+  }
+
+  .app-shell {
+    display: block !important;
+  }
+
+  .main-area, .page-content {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  .report-paper {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .report-section {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .card {
+    box-shadow: none !important;
+    border-color: #D2DCE2 !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+

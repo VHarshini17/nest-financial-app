@@ -1,0 +1,184 @@
+/* ============================================================================
+   NEST Design System Tokens
+   Muted dusty-blue and soft-grey calm financial palette
+   ============================================================================ */
+
+:root {
+  /* Core Brand Palette (from approved NEST visual identity) */
+  --bg-app: #E6EAEC;
+  --bg-canvas: #EEF1F3;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F4F7F8;
+  --bg-muted: #D5DEE3;
+
+  --blue-light: #D5DEE3;
+  --blue-secondary: #AABBC5;
+  --blue-muted: #8299A8;
+  --blue-deep: #526D7D;
+  --blue-darker: #405867;
+  --text-primary: #354B59;
+  --text-secondary: #5C7280;
+  --text-tertiary: #7E929F;
+  --text-inverse: #FFFFFF;
+
+  /* Borders & Dividers */
+  --border-subtle: #E1E7EB;
+  --border-default: #D2DCE2;
+  --border-strong: #B8C7D0;
+
+  /* Calm, Muted Semantic Accents (no neon/bright colors) */
+  --sage: #527D6D;
+  --sage-soft: #E7F0EC;
+  --sage-border: #C4D9D0;
+
+  --amber: #9E7C48;
+  --amber-soft: #F5EFE3;
+  --amber-border: #DFD0B5;
+
+  --rose: #9E5E5E;
+  --rose-soft: #F4E9E9;
+  --rose-border: #DFC3C3;
+
+  --lavender: #6F6989;
+  --lavender-soft: #ECEAF3;
+  --lavender-border: #D2CEE0;
+
+  --peach: #A36F63;
+  --peach-soft: #F6ECE9;
+  --peach-border: #E3CBC5;
+
+  /* Chart Series Palette (cohesive blue-grey & muted earth harmony) */
+  --chart-1: #526D7D;
+  --chart-2: #8299A8;
+  --chart-3: #AABBC5;
+  --chart-4: #658A7B;
+  --chart-5: #A88C62;
+  --chart-6: #7E7896;
+  --chart-7: #9C726B;
+  --chart-8: #C2CDD4;
+
+  /* Typography */
+  --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Georgia", "Cambria", "Times New Roman", serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.84rem;
+  --text-base: 0.92rem;
+  --text-md: 1rem;
+  --text-lg: 1.15rem;
+  --text-xl: 1.38rem;
+  --text-2xl: 1.7rem;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* Subtle Elevated Shadows */
+  --shadow-xs: 0 1px 2px rgba(53, 75, 89, 0.04);
+  --shadow-sm: 0 2px 8px rgba(53, 75, 89, 0.05), 0 1px 2px rgba(53, 75, 89, 0.03);
+  --shadow-md: 0 8px 24px rgba(53, 75, 89, 0.08), 0 2px 6px rgba(53, 75, 89, 0.04);
+  --shadow-lg: 0 18px 48px rgba(53, 75, 89, 0.14), 0 4px 12px rgba(53, 75, 89, 0.06);
+
+  /* Layout Dimensions */
+  --sidebar-width: 262px;
+  --topbar-height: 68px;
+
+  /* Transitions */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--bg-app);
+  color: var(--text-primary);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  min-height: 100vh;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: var(--blue-deep);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+h1, h2, h3, h4, h5, p {
+  margin: 0;
+}
+
+h1 { font-size: var(--text-2xl); font-weight: 680; letter-spacing: -0.02em; color: var(--text-primary); }
+h2 { font-size: var(--text-xl); font-weight: 650; letter-spacing: -0.015em; color: var(--text-primary); }
+h3 { font-size: var(--text-lg); font-weight: 620; letter-spacing: -0.01em; color: var(--text-primary); }
+h4 { font-size: var(--text-md); font-weight: 620; color: var(--text-primary); }
+
+:focus-visible {
+  outline: 2px solid var(--blue-deep);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Custom calm scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(130, 153, 168, 0.35);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(82, 109, 125, 0.55);
+}
+
