@@ -107,13 +107,11 @@
   function openMemberSummaryModal(member) {
     const ui = NEST.ui;
     const month = NEST.state.selectedMonth;
-    const inc = NEST.auth.can('viewIncome') ? NEST.store.getVisibleIncome({ month, memberId: member.id }).filter(i => i.status === 'received' || i.status === 'late') : [];
+    const inc = NEST.auth.can('viewIncome') ? NEST.store.getVisibleIncome({ month, memberId: member.id }) : [];
     const exp = NEST.auth.can('viewExpenses') ? NEST.store.getVisibleExpenses({ month, memberId: member.id }) : [];
-    const inv = NEST.auth.can('viewInvestments') ? NEST.store.getVisibleInvestments().filter(h => h.ownershipType === 'individual' && h.ownerId === member.id) : [];
 
     const incTot = inc.reduce((s, i) => s + Number(i.amount), 0);
     const expTot = exp.reduce((s, e) => s + Number(e.amount), 0);
-    const invTot = inv.reduce((s, h) => s + Number(h.currentValue), 0);
 
     ui.openModal({
       title: `${member.fullName || member.name}`,
@@ -133,7 +131,7 @@
             <div class="tx-highlight-row income">
               <div class="stat-icon sage">${ui.icon('income')}</div>
               <div style="flex:1">
-                <div style="font-size:0.78rem;color:var(--text-tertiary)">Received Income (${ui.formatMonthShort(month)})</div>
+                <div style="font-size:0.78rem;color:var(--text-tertiary)">Income (${ui.formatMonthShort(month)})</div>
                 <div style="font-weight:700;font-size:1.05rem">${ui.money(incTot)}</div>
               </div>
               <span class="badge badge-sage">${inc.length} record${inc.length === 1 ? '' : 's'}</span>
@@ -149,20 +147,10 @@
               <span class="badge">${exp.length} transaction${exp.length === 1 ? '' : 's'}</span>
             </div>
           ` : ''}
-          ${inv.length ? `
-            <div class="tx-highlight-row">
-              <div class="stat-icon lavender">${ui.icon('invest')}</div>
-              <div style="flex:1">
-                <div style="font-size:0.78rem;color:var(--text-tertiary)">Individual Investments</div>
-                <div style="font-weight:700;font-size:1.05rem">${ui.money(invTot)}</div>
-              </div>
-              <span class="badge badge-lavender">${inv.length} holding${inv.length === 1 ? '' : 's'}</span>
-            </div>
-          ` : ''}
-          ${(!inc.length && !exp.length && !inv.length) ? `
+          ${(!inc.length && !exp.length) ? `
             <div class="callout info">
               ${ui.icon('info')}
-              <span>No authorised financial records exist for ${ui.esc(member.name)} in ${ui.formatMonth(month)}. Empty income and investment panels are intentionally hidden.</span>
+              <span>No authorised financial records exist for ${ui.esc(member.name)} in ${ui.formatMonth(month)}.</span>
             </div>
           ` : ''}
         </div>
@@ -171,22 +159,49 @@
     });
   }
 
+  NEST.pages.familyTab = 'profiles';
+
   NEST.pages.family = function (container) {
     const ui = NEST.ui;
     const members = NEST.store.getMembers();
     const myId = NEST.auth.getCurrentMemberId();
     const isAdmin = NEST.auth.isAdmin();
+    const tab = NEST.pages.familyTab || 'profiles';
 
     container.innerHTML = `
       <div class="stack-lg">
         <div class="page-header">
           <div>
             <h1>Family Members (${members.length})</h1>
-            <p>Add the people in your household so you can track finances together.</p>
+            <p>Manage household profiles, illustrated avatars, login access, and permissions.</p>
           </div>
-          ${isAdmin ? `<button class="btn btn-primary" id="btn-add-member">${ui.icon('plus')} Add Member</button>` : ''}
+          ${isAdmin && tab === 'profiles' ? `<button class="btn btn-gold" id="btn-add-member">${ui.icon('plus')} Add Member</button>` : ''}
         </div>
 
+        <div class="tabs">
+          <button class="tab-btn ${tab === 'profiles' ? 'active' : ''}" data-fam-tab="profiles">Family Profiles (${members.length})</button>
+          <button class="tab-btn ${tab === 'permissions' ? 'active' : ''}" data-fam-tab="permissions">Access & Permissions</button>
+        </div>
+
+        <div id="fam-tab-body"></div>
+      </div>
+    `;
+
+    container.querySelectorAll('[data-fam-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        NEST.pages.familyTab = btn.dataset.famTab;
+        NEST.pages.family(container);
+      });
+    });
+
+    const body = container.querySelector('#fam-tab-body');
+    if (tab === 'permissions') {
+      NEST.pages.permissions(body);
+      return;
+    }
+
+    body.innerHTML = `
+      <div class="stack-lg">
         <div class="family-grid">
           ${members.map(m => `
             <div class="member-card">
@@ -211,7 +226,7 @@
 
         <div class="card">
           <div class="row" style="gap:18px;flex-wrap:wrap">
-            <span class="stat-icon" style="width:52px;height:52px;border-radius:16px;background:var(--blue-deep);color:#fff">${ui.icon('shield')}</span>
+            <span class="stat-icon" style="width:52px;height:52px;border-radius:16px;background:var(--espresso-900);color:var(--gold-500)">${ui.icon('shield')}</span>
             <div style="flex:1;min-width:240px">
               <h4 style="margin-bottom:6px">Why add your family?</h4>
               <div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7">
@@ -229,21 +244,21 @@
     const addBtn = container.querySelector('#btn-add-member');
     if (addBtn) addBtn.addEventListener('click', () => openMemberModal());
 
-    container.querySelectorAll('[data-view-member]').forEach(btn => {
+    body.querySelectorAll('[data-view-member]').forEach(btn => {
       btn.addEventListener('click', () => {
         const m = NEST.store.getMemberById(btn.dataset.viewMember);
         if (m) openMemberSummaryModal(m);
       });
     });
 
-    container.querySelectorAll('[data-edit-member]').forEach(btn => {
+    body.querySelectorAll('[data-edit-member]').forEach(btn => {
       btn.addEventListener('click', () => {
         const m = NEST.store.getMemberById(btn.dataset.editMember);
         if (m) openMemberModal(m);
       });
     });
 
-    container.querySelectorAll('[data-del-member]').forEach(btn => {
+    body.querySelectorAll('[data-del-member]').forEach(btn => {
       btn.addEventListener('click', () => {
         const m = NEST.store.getMemberById(btn.dataset.delMember);
         if (!m) return;

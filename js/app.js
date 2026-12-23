@@ -12,52 +12,40 @@
 
   const NAV_GROUPS = [
     {
-      label: 'MANAGE',
+      label: 'OVERVIEW',
+      items: [
+        { route: 'dashboard', label: 'Dashboard', icon: 'home' },
+        { route: 'overview', label: 'Financial Overview & Reports', icon: 'overview', perm: 'viewReports' }
+      ]
+    },
+    {
+      label: 'FINANCES',
       items: [
         { route: 'income', label: 'Income', icon: 'income', perm: 'viewIncome' },
         { route: 'expenses', label: 'Expenses', icon: 'expense', perm: 'viewExpenses' },
-        { route: 'budgets', label: 'Budgets', icon: 'budget', perm: 'viewBudgets' },
+        { route: 'recurring', label: 'Recurring Payments', icon: 'recurring' },
         { route: 'loans', label: 'Loans', icon: 'loan', perm: 'viewLoans' },
-        { route: 'recurring', label: 'Recurring Payments', icon: 'recurring' }
-      ]
-    },
-    {
-      label: 'PLAN',
-      items: [
-        { route: 'savings', label: 'Savings Goals', icon: 'savings', perm: 'viewSavings' },
-        { route: 'investments', label: 'Investments', icon: 'invest', perm: 'viewInvestments' }
-      ]
-    },
-    {
-      label: 'UNDERSTAND',
-      items: [
-        { route: 'overview', label: 'Financial Overview', icon: 'overview', perm: 'viewReports' },
-        { route: 'reports', label: 'Reports & Downloads', icon: 'reports', perm: 'viewReports' }
+        { route: 'savings', label: 'Savings Goals', icon: 'savings', perm: 'viewSavings' }
       ]
     },
     {
       label: 'HOUSEHOLD',
       items: [
-        { route: 'family', label: 'Family Members', icon: 'family' },
-        { route: 'permissions', label: 'Access & Permissions', icon: 'shield' }
+        { route: 'family', label: 'Family Members', icon: 'family' }
       ]
     }
   ];
 
   const PAGE_META = {
-    dashboard: { title: 'Home', subtitle: 'Overview & shortcuts' },
-    income: { title: 'Income', subtitle: 'Monthly recurring & individual inflows' },
-    expenses: { title: 'Expenses', subtitle: 'Transactions, categories & smart linking' },
-    budgets: { title: 'Budgets', subtitle: 'Planned limits vs actual spending' },
-    loans: { title: 'Loans', subtitle: 'Outstanding balances & EMI history' },
-    recurring: { title: 'Recurring Payments', subtitle: 'Scheduled bills & confirmation' },
-    savings: { title: 'Savings Goals', subtitle: 'Household & member goals' },
-    investments: { title: 'Investments', subtitle: 'Manual portfolio tracking' },
-    overview: { title: 'Financial Overview', subtitle: 'Interactive charts & statistics' },
-    reports: { title: 'Reports & Downloads', subtitle: 'PDF & Excel monthly exports' },
-    family: { title: 'Family Members', subtitle: 'Profiles & illustrated avatars' },
-    permissions: { title: 'Access & Permissions', subtitle: 'Roles, privacy & audit log' },
-    alerts: { title: 'Alerts & Reminders', subtitle: 'Bills, EMIs & budget warnings' },
+    dashboard: { title: 'Dashboard', subtitle: 'Monthly summary & upcoming items' },
+    income: { title: 'Income', subtitle: 'Monthly & daily household income' },
+    expenses: { title: 'Expenses', subtitle: 'Transactions & smart bill linking' },
+    recurring: { title: 'Recurring Payments', subtitle: 'Pending & completed scheduled bills' },
+    loans: { title: 'Loans', subtitle: 'Balances, EMIs & payment history' },
+    savings: { title: 'Savings Goals', subtitle: 'Household & individual goals' },
+    overview: { title: 'Financial Overview & Reports', subtitle: 'Analytics, charts, PDF & Excel exports' },
+    family: { title: 'Family Members', subtitle: 'Profiles, avatars & permissions' },
+    alerts: { title: 'Alerts & Reminders', subtitle: 'Upcoming bills & EMI reminders' },
     settings: { title: 'Settings', subtitle: 'Profile, household & backups' }
   };
 
@@ -69,6 +57,11 @@
   }
 
   function navigate(route) {
+    if (route === 'reports') route = 'overview';
+    if (route === 'permissions') {
+      NEST.pages.familyTab = 'permissions';
+      route = 'family';
+    }
     NEST.state.route = route;
     closeMobileDrawer();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -106,13 +99,6 @@
               <span class="sidebar-brand-name">NEST</span>
               <span class="sidebar-brand-sub">Household Finance</span>
             </div>
-          </div>
-
-          <div class="sidebar-home-link">
-            <button type="button" class="nav-item ${NEST.state.route === 'dashboard' ? 'active' : ''}" onclick="NEST.navigate('dashboard')">
-              <span class="nav-icon">${ui.icon('home')}</span>
-              <span>Home</span>
-            </button>
           </div>
 
           ${NAV_GROUPS.map(g => `

@@ -20,13 +20,10 @@
     { key: 'viewExpenses', label: 'View Expenses', group: 'Expenses' },
     { key: 'addExpenses', label: 'Add Expenses', group: 'Expenses' },
     { key: 'editExpenses', label: 'Edit Expenses', group: 'Expenses' },
-    { key: 'viewBudgets', label: 'View Budgets', group: 'Budgets' },
-    { key: 'manageBudgets', label: 'Manage Budgets', group: 'Budgets' },
     { key: 'viewLoans', label: 'View Loans', group: 'Loans' },
-    { key: 'manageRecurring', label: 'Manage Recurring', group: 'Recurring' },
-    { key: 'viewSavings', label: 'View Savings', group: 'Savings' },
-    { key: 'viewInvestments', label: 'View Investments', group: 'Investments' },
-    { key: 'viewReports', label: 'View Reports & Overview', group: 'Reports' }
+    { key: 'manageRecurring', label: 'Manage Recurring Payments', group: 'Recurring' },
+    { key: 'viewSavings', label: 'View Savings Goals', group: 'Savings' },
+    { key: 'viewReports', label: 'View Financial Overview & Reports', group: 'Reports' }
   ];
 
   function allPermissions(val = true) {

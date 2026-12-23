@@ -173,19 +173,19 @@
         isPrivate: false,
         note: idx === 4 ? 'Received 1 day late' : 'Retainer cleared'
       });
-      // For current month (Dec 2026), keep Rental Income as EXPECTED so user sees rule #1 in action!
+      // All monthly income entries count directly toward monthly totals
       incomeEntries.push({
         id: `inc_rent_${m}`,
         recurringId: 'ri_rent',
         type: 'monthly',
-        source: 'Rental Income — Studio Flat',
+        source: 'Monthly Rent Received — Studio Flat',
         amount: 14500,
         memberId: 'mem_arjun',
         month: m,
         date: `${m}-10`,
-        status: m === '2026-12' ? 'expected' : (m === '2026-09' ? 'late' : 'received'),
+        status: 'received',
         isPrivate: false,
-        note: m === '2026-12' ? 'Awaiting tenant transfer — not counted as received yet' : 'Monthly rent received'
+        note: 'Monthly rent received'
       });
     });
 
@@ -789,15 +789,30 @@
     if (!NEST.auth.can('viewIncome')) return [];
     const d = loadData();
     if (!d) return [];
-    if (filter.month) ensureRecurringIncomeForMonth(filter.month);
     return d.incomeEntries.filter(ie => {
       if (!canSeePrivateRecord(ie)) return false;
-      if (filter.month && ie.month !== filter.month) return false;
+      const ieMonth = ie.month || (ie.date ? ie.date.slice(0, 7) : '');
+      if (filter.month && ieMonth !== filter.month) return false;
       if (filter.memberId && ie.memberId !== filter.memberId) return false;
-      if (filter.status && ie.status !== filter.status) return false;
       if (filter.type && ie.type !== filter.type) return false;
       return true;
-    }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    }).sort((a, b) => (b.date || b.month || '').localeCompare(a.date || a.month || ''));
+  }
+
+  function getMonthlyTotals(month) {
+    const canInc = NEST.auth.can('viewIncome');
+    const canExp = NEST.auth.can('viewExpenses');
+    const incomeList = canInc ? getVisibleIncome({ month }) : [];
+    const expenseList = canExp ? getVisibleExpenses({ month }) : [];
+    const totalIncome = incomeList.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+    const totalExpenses = expenseList.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    return {
+      totalIncome,
+      totalExpenses,
+      remainingBalance: totalIncome - totalExpenses,
+      incomeList,
+      expenseList
+    };
   }
 
   function getVisibleRecurringIncome() {
@@ -995,6 +1010,8 @@
     });
 
     const nextDate = advanceDateByFrequency(rp.nextDueDate, rp.frequency);
+    rp.lastPaidDate = paidDate;
+    rp.lastPaidAmount = finalAmt;
     if (rp.endDate && nextDate > rp.endDate) {
       rp.status = 'completed';
     } else {
@@ -1005,6 +1022,30 @@
     pushActivity(`${rp.name} marked as paid${existingExpenseId ? ' & linked' : ''}`, `Recurring · ${rp.category}`, rp.memberId);
     saveData();
     return { ok: true, expenseId, nextDueDate: rp.nextDueDate };
+  }
+
+  function getRecurringSections(referenceMonth) {
+    const list = getVisibleRecurringPayments();
+    const pending = [];
+    const completed = [];
+    list.forEach(rp => {
+      const paidThisCycle = (rp.history || []).some(h =>
+        (h.paidDate && h.paidDate.slice(0, 7) === referenceMonth) ||
+        (h.cycleDate && h.cycleDate.slice(0, 7) === referenceMonth)
+      );
+      const nextMonth = rp.nextDueDate ? rp.nextDueDate.slice(0, 7) : '';
+      if (rp.status === 'completed' || (paidThisCycle && nextMonth > referenceMonth)) {
+        completed.push(rp);
+      } else if (rp.status === 'pending' && (!nextMonth || nextMonth <= referenceMonth)) {
+        pending.push(rp);
+      } else if (paidThisCycle) {
+        completed.push(rp);
+      } else {
+        // Future scheduled item not yet due in referenceMonth
+        pending.push(rp);
+      }
+    });
+    return { pending, completed };
   }
 
   // Confirm loan EMI paid (creates expense OR links existing — prevents duplicates!)
@@ -1121,11 +1162,13 @@
     getMemberById,
     ensureRecurringIncomeForMonth,
     getVisibleIncome,
+    getMonthlyTotals,
     getVisibleRecurringIncome,
     getVisibleExpenses,
     getBudgets,
     getVisibleLoans,
     getVisibleRecurringPayments,
+    getRecurringSections,
     getVisibleSavingsGoals,
     getVisibleInvestments,
     findPossibleScheduledMatches,

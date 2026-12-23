@@ -118,68 +118,6 @@
       });
     });
 
-    // 3. Budget threshold alerts (80% & 100%)
-    if (NEST.auth.can('viewBudgets') && NEST.auth.can('viewExpenses')) {
-      const budgets = NEST.store.getBudgets();
-      const monthEx = NEST.store.getVisibleExpenses({ month: referenceMonth });
-      const byCat = {};
-      let total = 0;
-      monthEx.forEach(e => {
-        byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount);
-        total += Number(e.amount);
-      });
-      if (budgets.overallMonthly > 0) {
-        const pct = (total / budgets.overallMonthly) * 100;
-        if (pct >= 100) {
-          alerts.push({
-            id: 'al_b_all_100',
-            type: 'budget',
-            severity: 'danger',
-            title: `Household budget exceeded (${pct.toFixed(0)}%)`,
-            subtitle: `Actual spending in ${NEST.ui.formatMonth(referenceMonth)} crossed planned limit`,
-            actionRoute: 'budgets',
-            actionLabel: 'View Budgets'
-          });
-        } else if (pct >= 80) {
-          alerts.push({
-            id: 'al_b_all_80',
-            type: 'budget',
-            severity: 'warn',
-            title: `Household budget at ${pct.toFixed(0)}%`,
-            subtitle: `Approaching monthly limit for ${NEST.ui.formatMonth(referenceMonth)}`,
-            actionRoute: 'budgets',
-            actionLabel: 'View Budgets'
-          });
-        }
-      }
-      Object.entries(budgets.categories || {}).forEach(([cat, limit]) => {
-        if (!limit) return;
-        const spent = byCat[cat] || 0;
-        const pct = (spent / limit) * 100;
-        if (pct >= 100) {
-          alerts.push({
-            id: `al_bc_${cat}_100`,
-            type: 'budget',
-            severity: 'danger',
-            title: `${cat} budget exceeded (${pct.toFixed(0)}%)`,
-            subtitle: `Planned limit reached in ${NEST.ui.formatMonth(referenceMonth)}`,
-            actionRoute: 'budgets',
-            actionLabel: 'Review Category'
-          });
-        } else if (pct >= 80) {
-          alerts.push({
-            id: `al_bc_${cat}_80`,
-            type: 'budget',
-            severity: 'warn',
-            title: `${cat} budget nearing limit (${pct.toFixed(0)}%)`,
-            subtitle: `Over 80% of monthly allocation utilised`,
-            actionRoute: 'budgets',
-            actionLabel: 'Review Category'
-          });
-        }
-      });
-    }
-
     const order = { danger: 0, warn: 1, info: 2 };
     return alerts.sort((a, b) => (order[a.severity] ?? 3) - (order[b.severity] ?? 3));
   }

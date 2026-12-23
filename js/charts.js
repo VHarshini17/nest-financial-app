@@ -87,8 +87,8 @@
       const y = pad.top + ch - (v / maxVal) * ch;
       const lbl = NEST.state.privacyMasked ? '•••' : NEST.ui.moneyShort(v);
       gridSvg += `
-        <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="#E6ECEF" stroke-width="1" />
-        <text x="${pad.left - 10}" y="${y + 4}" text-anchor="end" fill="#7E929F" font-size="11" font-weight="500">${NEST.ui.esc(lbl)}</text>
+        <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="#EAE2D7" stroke-width="1" />
+        <text x="${pad.left - 10}" y="${y + 4}" text-anchor="end" fill="#8A7A70" font-size="11" font-weight="500">${NEST.ui.esc(lbl)}</text>
       `;
     }
 
@@ -108,7 +108,7 @@
         `;
       });
       const cx = pad.left + gi * groupW + groupW / 2;
-      barsSvg += `<text x="${cx.toFixed(1)}" y="${H - 14}" text-anchor="middle" fill="#5C7280" font-size="11.5" font-weight="560">${NEST.ui.esc(lbl)}</text>`;
+      barsSvg += `<text x="${cx.toFixed(1)}" y="${H - 14}" text-anchor="middle" fill="#5E4F47" font-size="11.5" font-weight="560">${NEST.ui.esc(lbl)}</text>`;
     });
 
     container.innerHTML = `
@@ -253,13 +253,13 @@
       const y = yOf(v);
       const txt = NEST.state.privacyMasked ? '•••' : NEST.ui.moneyShort(v);
       gridSvg += `
-        <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#E6ECEF" stroke-width="1" />
-        <text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#7E929F" font-size="11">${NEST.ui.esc(txt)}</text>
+        <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#EAE2D7" stroke-width="1" />
+        <text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#8A7A70" font-size="11">${NEST.ui.esc(txt)}</text>
       `;
     }
 
     const zeroSvg = showZeroLine && paddedMin < 0 && paddedMax > 0
-      ? `<line x1="${pad.left}" y1="${yOf(0).toFixed(1)}" x2="${W - pad.right}" y2="${yOf(0).toFixed(1)}" stroke="#AABBC5" stroke-width="1.5" stroke-dasharray="4 4" />`
+      ? `<line x1="${pad.left}" y1="${yOf(0).toFixed(1)}" x2="${W - pad.right}" y2="${yOf(0).toFixed(1)}" stroke="#C9BBA9" stroke-width="1.5" stroke-dasharray="4 4" />`
       : '';
 
     const gradId = `grad_${Math.random().toString(36).slice(2, 8)}`;
@@ -277,11 +277,11 @@
         <path d="${areaD}" fill="url(#${gradId})" />
         <path d="${lineD}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
         ${pts.map(p => `
-          <circle class="chart-pt" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#FFFFFF" stroke="${p.v < 0 ? '#9E5E5E' : color}" stroke-width="2.4"
+          <circle class="chart-pt" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#FFFFFF" stroke="${p.v < 0 ? '#994D4D' : color}" stroke-width="2.4"
             data-tip-title="${NEST.ui.esc(p.lbl + ' · ' + seriesName)}"
             data-tip-val="${NEST.ui.esc(NEST.state.privacyMasked ? '••••••' : NEST.ui.moneyPlain(p.v, { showPlus: showZeroLine }))}"
             style="cursor:pointer" />
-          <text x="${p.x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#5C7280" font-size="11.5" font-weight="550">${NEST.ui.esc(p.lbl)}</text>
+          <text x="${p.x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#5E4F47" font-size="11.5" font-weight="550">${NEST.ui.esc(p.lbl)}</text>
         `).join('')}
       </svg>
     `;
@@ -309,7 +309,7 @@
       angle += sweep;
       return `<path d="${d}" fill="${it.color}" stroke="#fff" stroke-width="1.5"/>`;
     }).join('');
-    return `<svg viewBox="0 0 180 180" width="${size}" height="${size}">${paths}<text x="90" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#354B59">${NEST.ui.esc(NEST.ui.moneyShort(total))}</text></svg>`;
+    return `<svg viewBox="0 0 180 180" width="${size}" height="${size}">${paths}<text x="90" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#2C221E">${NEST.ui.esc(NEST.ui.moneyShort(total))}</text></svg>`;
   }
 
   NEST.charts = {

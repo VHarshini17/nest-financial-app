@@ -258,37 +258,56 @@
                   <div class="card-subtle" style="padding:10px 12px"><div class="kv-label">End Date</div><div class="kv-value" style="font-size:0.84rem">${ui.formatDate(loan.endDate)}</div></div>
                 </div>
 
-                <div class="table-wrap">
-                  <table class="data-table">
-                    <thead>
-                      <tr><th>Due Date</th><th>Paid Date</th><th class="num">EMI Amount</th><th class="num">Principal</th><th>Status</th><th class="num">Action</th></tr>
-                    </thead>
-                    <tbody>
-                      ${history.map(p => {
-                        const isOverdue = p.status === 'pending' && p.dueDate < '2026-12-23';
-                        return `
-                          <tr>
-                            <td>${ui.formatDate(p.dueDate)}</td>
-                            <td>${p.paidDate ? ui.formatDate(p.paidDate) : '—'}</td>
-                            <td class="num" style="font-weight:620">${ui.money(p.amount)}</td>
-                            <td class="num">${p.principalPortion != null ? ui.money(p.principalPortion) : '—'}</td>
-                            <td>
-                              ${p.status === 'paid'
-                                ? `<span class="badge badge-sage">Paid${p.expenseId ? ' · Linked' : ''}</span>`
-                                : isOverdue
-                                  ? `<span class="badge badge-rose">Overdue · Pending</span>`
-                                  : `<span class="badge badge-amber">Pending</span>`}
-                            </td>
-                            <td class="num">
-                              ${p.status === 'pending'
-                                ? `<button class="btn btn-primary btn-sm" data-pay-emi="${loan.id}|${p.id}">${ui.icon('check')} Mark as Paid</button>`
-                                : `<span style="font-size:0.76rem;color:var(--text-tertiary)">Confirmed</span>`}
-                            </td>
-                          </tr>
-                        `;
-                      }).join('')}
-                    </tbody>
-                  </table>
+                <div class="stack-md">
+                  <div>
+                    <div class="row-between" style="margin-bottom:8px">
+                      <span style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--amber)">Pending EMIs (${pending.length})</span>
+                    </div>
+                    ${pending.length ? `
+                      <div class="table-wrap">
+                        <table class="data-table">
+                          <thead><tr><th>Due Date</th><th class="num">EMI Amount</th><th>Status</th><th class="num">Action</th></tr></thead>
+                          <tbody>
+                            ${pending.map(p => {
+                              const isOverdue = p.dueDate < '2026-12-23';
+                              return `
+                                <tr>
+                                  <td>${ui.formatDate(p.dueDate)}</td>
+                                  <td class="num" style="font-weight:620">${ui.money(p.amount)}</td>
+                                  <td>${isOverdue ? `<span class="badge badge-rose">Overdue · Pending</span>` : `<span class="badge badge-amber">Pending</span>`}</td>
+                                  <td class="num"><button class="btn btn-gold btn-sm" data-pay-emi="${loan.id}|${p.id}">${ui.icon('check')} Mark as Paid</button></td>
+                                </tr>
+                              `;
+                            }).join('')}
+                          </tbody>
+                        </table>
+                      </div>
+                    ` : `<p style="font-size:0.82rem;color:var(--text-tertiary)">No pending EMIs.</p>`}
+                  </div>
+
+                  <div>
+                    <div class="row-between" style="margin-bottom:8px">
+                      <span style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--sage)">Completed EMI History (${history.filter(p => p.status === 'paid').length})</span>
+                    </div>
+                    ${history.filter(p => p.status === 'paid').length ? `
+                      <div class="table-wrap">
+                        <table class="data-table">
+                          <thead><tr><th>Due Date</th><th>Paid Date</th><th class="num">EMI Paid</th><th class="num">Principal</th><th>Status</th></tr></thead>
+                          <tbody>
+                            ${history.filter(p => p.status === 'paid').map(p => `
+                              <tr>
+                                <td>${ui.formatDate(p.dueDate)}</td>
+                                <td>${ui.formatDate(p.paidDate)}</td>
+                                <td class="num" style="font-weight:620">${ui.money(p.amount)}</td>
+                                <td class="num">${p.principalPortion != null ? ui.money(p.principalPortion) : '—'}</td>
+                                <td><span class="badge badge-sage">Paid${p.expenseId ? ' · In Expenses' : ''}</span></td>
+                              </tr>
+                            `).join('')}
+                          </tbody>
+                        </table>
+                      </div>
+                    ` : `<p style="font-size:0.82rem;color:var(--text-tertiary)">No completed EMI records yet.</p>`}
+                  </div>
                 </div>
               </div>
             `;

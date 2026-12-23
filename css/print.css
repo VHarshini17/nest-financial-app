@@ -24,6 +24,10 @@
     display: none !important;
   }
 
+  .print-visible-always {
+    display: block !important;
+  }
+
   .app-shell {
     display: block !important;
   }

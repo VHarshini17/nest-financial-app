@@ -26,28 +26,30 @@
   ];
 
   const CATEGORY_COLORS = {
-    Groceries: '#526D7D',
-    Household: '#8299A8',
-    Utilities: '#658A7B',
-    Transport: '#A88C62',
-    Education: '#7E7896',
-    Healthcare: '#9C726B',
-    Shopping: '#AABBC5',
-    Other: '#C2CDD4'
+    Groceries: '#382A24',
+    Household: '#C5A059',
+    Utilities: '#49715B',
+    Transport: '#8A705C',
+    Education: '#6E5D53',
+    Healthcare: '#994D4D',
+    Shopping: '#B08B6E',
+    Other: '#C9BBA9'
   };
 
   const PAYMENT_METHODS = [
     'Cash',
-    'Bank / Net Banking',
+    'Bank / Net Banking / Bank Transfer',
     'UPI',
-    'Card (Debit / Credit)'
+    'Debit or Credit Card'
   ];
 
   const PAYMENT_METHOD_COLORS = {
-    'Cash': '#A88C62',
-    'Bank / Net Banking': '#526D7D',
-    'UPI': '#658A7B',
-    'Card (Debit / Credit)': '#8299A8'
+    'Cash': '#B08B6E',
+    'Bank / Net Banking / Bank Transfer': '#382A24',
+    'Bank / Net Banking': '#382A24',
+    'UPI': '#49715B',
+    'Debit or Credit Card': '#C5A059',
+    'Card (Debit / Credit)': '#C5A059'
   };
 
   const INVESTMENT_TYPES = [

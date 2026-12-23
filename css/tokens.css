@@ -1,61 +1,78 @@
 /* ============================================================================
    NEST Design System Tokens
-   Muted dusty-blue and soft-grey calm financial palette
+   Luxury Premium & Warm Contemporary Palette
+   - Deep espresso brown for sidebar & primary navigation
+   - Warm ivory & soft cream for main background
+   - Champagne gold for subtle highlights & primary actions
+   - Warm beige for secondary surfaces
+   - Dark charcoal-brown for readable text
    ============================================================================ */
 
 :root {
-  /* Core Brand Palette (from approved NEST visual identity) */
-  --bg-app: #E6EAEC;
-  --bg-canvas: #EEF1F3;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F4F7F8;
-  --bg-muted: #D5DEE3;
+  /* Core Luxury Warm Contemporary Palette */
+  --bg-app: #FAF7F2;          /* Warm ivory main canvas */
+  --bg-canvas: #F5EFE6;       /* Soft cream */
+  --bg-surface: #FFFFFF;      /* Crisp warm card surface */
+  --bg-subtle: #F4EDE3;       /* Warm beige secondary surface */
+  --bg-muted: #EAE1D5;        /* Muted warm sand */
 
-  --blue-light: #D5DEE3;
-  --blue-secondary: #AABBC5;
-  --blue-muted: #8299A8;
-  --blue-deep: #526D7D;
-  --blue-darker: #405867;
-  --text-primary: #354B59;
-  --text-secondary: #5C7280;
-  --text-tertiary: #7E929F;
-  --text-inverse: #FFFFFF;
+  /* Espresso Navigation & Deep Accents */
+  --espresso-950: #1E1612;
+  --espresso-900: #2A1F1A;    /* Sidebar primary background */
+  --espresso-800: #382A24;    /* Sidebar hover / elevated */
+  --espresso-700: #4A3931;    /* Sidebar active border */
+
+  /* Champagne Gold Highlights & Primary Actions */
+  --gold-500: #C5A059;        /* Champagne gold highlight */
+  --gold-600: #A9833D;        /* Primary action button */
+  --gold-700: #8E6C30;        /* Primary hover */
+  --gold-soft: #F6EFE2;       /* Subtle gold tint */
+  --gold-border: #E2CFA8;
+
+  /* Text Hierarchy (Dark Charcoal-Brown) */
+  --text-primary: #2C221E;
+  --text-secondary: #5E4F47;
+  --text-tertiary: #8A7A70;
+  --text-inverse: #FAF7F2;
 
   /* Borders & Dividers */
-  --border-subtle: #E1E7EB;
-  --border-default: #D2DCE2;
-  --border-strong: #B8C7D0;
+  --border-subtle: #EAE2D7;
+  --border-default: #DDD2C4;
+  --border-strong: #C9BBA9;
 
-  /* Calm, Muted Semantic Accents (no neon/bright colors) */
-  --sage: #527D6D;
-  --sage-soft: #E7F0EC;
-  --sage-border: #C4D9D0;
+  /* Refined Muted Semantic Accents */
+  --sage: #49715B;
+  --sage-soft: #EAF2ED;
+  --sage-border: #C4D9CC;
 
-  --amber: #9E7C48;
-  --amber-soft: #F5EFE3;
-  --amber-border: #DFD0B5;
+  --amber: #9E7334;
+  --amber-soft: #F7EFE2;
+  --amber-border: #E2CCA8;
 
-  --rose: #9E5E5E;
-  --rose-soft: #F4E9E9;
-  --rose-border: #DFC3C3;
+  --rose: #994D4D;
+  --rose-soft: #F7EAEA;
+  --rose-border: #E2C0C0;
 
-  --lavender: #6F6989;
-  --lavender-soft: #ECEAF3;
-  --lavender-border: #D2CEE0;
+  --taupe: #7A675D;
+  --taupe-soft: #EFEAE4;
+  --taupe-border: #D9CFC5;
 
-  --peach: #A36F63;
-  --peach-soft: #F6ECE9;
-  --peach-border: #E3CBC5;
+  /* Chart Series Palette (Espresso, Champagne Gold & Warm Earth) */
+  --chart-1: #382A24;
+  --chart-2: #C5A059;
+  --chart-3: #8A705C;
+  --chart-4: #49715B;
+  --chart-5: #B08B6E;
+  --chart-6: #6E5D53;
+  --chart-7: #994D4D;
+  --chart-8: #D2C4B4;
 
-  /* Chart Series Palette (cohesive blue-grey & muted earth harmony) */
-  --chart-1: #526D7D;
-  --chart-2: #8299A8;
-  --chart-3: #AABBC5;
-  --chart-4: #658A7B;
-  --chart-5: #A88C62;
-  --chart-6: #7E7896;
-  --chart-7: #9C726B;
-  --chart-8: #C2CDD4;
+  /* Legacy alias support for existing components */
+  --blue-deep: var(--gold-600);
+  --blue-darker: var(--gold-700);
+  --blue-muted: var(--taupe);
+  --blue-secondary: var(--border-strong);
+  --blue-light: var(--bg-subtle);
 
   /* Typography */
   --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
@@ -66,26 +83,26 @@
   --text-sm: 0.84rem;
   --text-base: 0.92rem;
   --text-md: 1rem;
-  --text-lg: 1.15rem;
-  --text-xl: 1.38rem;
-  --text-2xl: 1.7rem;
+  --text-lg: 1.14rem;
+  --text-xl: 1.36rem;
+  --text-2xl: 1.68rem;
 
   /* Radii */
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-xl: 18px;
   --radius-pill: 999px;
 
-  /* Subtle Elevated Shadows */
-  --shadow-xs: 0 1px 2px rgba(53, 75, 89, 0.04);
-  --shadow-sm: 0 2px 8px rgba(53, 75, 89, 0.05), 0 1px 2px rgba(53, 75, 89, 0.03);
-  --shadow-md: 0 8px 24px rgba(53, 75, 89, 0.08), 0 2px 6px rgba(53, 75, 89, 0.04);
-  --shadow-lg: 0 18px 48px rgba(53, 75, 89, 0.14), 0 4px 12px rgba(53, 75, 89, 0.06);
+  /* Gentle Refined Shadows */
+  --shadow-xs: 0 1px 2px rgba(44, 34, 30, 0.04);
+  --shadow-sm: 0 2px 10px rgba(44, 34, 30, 0.045), 0 1px 2px rgba(44, 34, 30, 0.025);
+  --shadow-md: 0 8px 24px rgba(44, 34, 30, 0.07), 0 2px 6px rgba(44, 34, 30, 0.03);
+  --shadow-lg: 0 18px 44px rgba(30, 22, 18, 0.14), 0 4px 12px rgba(30, 22, 18, 0.06);
 
   /* Layout Dimensions */
-  --sidebar-width: 262px;
-  --topbar-height: 68px;
+  --sidebar-width: 256px;
+  --topbar-height: 66px;
 
   /* Transitions */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -131,7 +148,7 @@ button {
 }
 
 a {
-  color: var(--blue-deep);
+  color: var(--gold-700);
   text-decoration: none;
 }
 
@@ -143,13 +160,13 @@ h1, h2, h3, h4, h5, p {
   margin: 0;
 }
 
-h1 { font-size: var(--text-2xl); font-weight: 680; letter-spacing: -0.02em; color: var(--text-primary); }
-h2 { font-size: var(--text-xl); font-weight: 650; letter-spacing: -0.015em; color: var(--text-primary); }
+h1 { font-size: var(--text-2xl); font-weight: 660; letter-spacing: -0.02em; color: var(--text-primary); }
+h2 { font-size: var(--text-xl); font-weight: 640; letter-spacing: -0.015em; color: var(--text-primary); }
 h3 { font-size: var(--text-lg); font-weight: 620; letter-spacing: -0.01em; color: var(--text-primary); }
 h4 { font-size: var(--text-md); font-weight: 620; color: var(--text-primary); }
 
 :focus-visible {
-  outline: 2px solid var(--blue-deep);
+  outline: 2px solid var(--gold-500);
   outline-offset: 2px;
 }
 
@@ -166,7 +183,6 @@ h4 { font-size: var(--text-md); font-weight: 620; color: var(--text-primary); }
   white-space: nowrap;
 }
 
-/* Custom calm scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -175,10 +191,9 @@ h4 { font-size: var(--text-md); font-weight: 620; color: var(--text-primary); }
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(130, 153, 168, 0.35);
+  background: rgba(138, 122, 112, 0.35);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(82, 109, 125, 0.55);
+  background: rgba(94, 79, 71, 0.55);
 }
-
