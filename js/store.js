@@ -652,15 +652,55 @@
     return null;
   }
 
+  let cloudSyncTimer = null;
+
+  function syncToCloud(hhId, payload) {
+    const sess = NEST.auth.getSession();
+    if (!NEST.sb || !sess || sess.isDemo || !hhId) return;
+    if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(async () => {
+      try {
+        await NEST.sb.from('household_state').upsert({
+          household_id: hhId,
+          data: payload,
+          updated_at: new Date().toISOString()
+        });
+      } catch (err) {
+        console.warn('Cloud sync warning:', err.message || err);
+      }
+    }, 150);
+  }
+
+  async function loadFromCloud(householdId) {
+    if (!NEST.sb || !householdId) return loadData();
+    try {
+      const { data: row, error } = await NEST.sb
+        .from('household_state')
+        .select('data')
+        .eq('household_id', householdId)
+        .maybeSingle();
+
+      if (!error && row && row.data && row.data.meta) {
+        cache[householdId] = row.data;
+        localStorage.setItem(storageKey(householdId), JSON.stringify(row.data));
+        return cache[householdId];
+      }
+    } catch (err) {
+      console.warn('Cloud load warning:', err.message || err);
+    }
+    return loadData();
+  }
+
   function saveData() {
     const hhId = getActiveHouseholdId();
     if (!hhId || !cache[hhId]) return;
     localStorage.setItem(storageKey(hhId), JSON.stringify(cache[hhId]));
+    syncToCloud(hhId, cache[hhId]);
   }
 
-  function initNewHousehold(householdId, householdName, ownerMember) {
+  function buildBlankHouseholdData(householdId, householdName, ownerMember) {
     const curMonth = '2026-12';
-    const data = {
+    return {
       meta: {
         householdId,
         householdName,
@@ -694,6 +734,10 @@
       ],
       notificationHistory: []
     };
+  }
+
+  function initNewHousehold(householdId, householdName, ownerMember) {
+    const data = buildBlankHouseholdData(householdId, householdName, ownerMember);
     localStorage.setItem(storageKey(householdId), JSON.stringify(data));
     cache[householdId] = data;
     return data;
@@ -1152,7 +1196,9 @@
 
   NEST.store = {
     loadData,
+    loadFromCloud,
     saveData,
+    buildBlankHouseholdData,
     initNewHousehold,
     resetDemoHousehold,
     getActiveHouseholdId,

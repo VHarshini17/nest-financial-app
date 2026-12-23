@@ -146,22 +146,14 @@
               </div>
             </div>
 
-            <label class="row-between" style="padding:12px 14px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border-subtle);cursor:pointer;margin-bottom:16px">
-              <div>
-                <div style="font-size:0.86rem;font-weight:600">Two-step verification (MFA demo)</div>
-                <div style="font-size:0.74rem;color:var(--text-tertiary)">Prompts for 6-digit code (<code>246810</code>) on password sign-in</div>
-              </div>
-              <span class="switch"><input type="checkbox" id="mfa-toggle" ${acc?.mfaEnabled ? 'checked' : ''} /><span class="switch-track"></span></span>
-            </label>
-
             <form id="pw-form" class="stack-sm">
-              <div class="field">
-                <label>Current password</label>
-                <input name="cur" type="password" class="input" required />
-              </div>
               <div class="field">
                 <label>New password</label>
                 <input name="next" type="password" class="input" minlength="6" placeholder="Min. 6 characters" required />
+              </div>
+              <div class="field">
+                <label>Confirm new password</label>
+                <input name="confirm" type="password" class="input" minlength="6" placeholder="Re-enter new password" required />
               </div>
               <button type="submit" class="btn btn-secondary">Update Password</button>
             </form>
@@ -199,14 +191,13 @@
       </div>
     `;
 
-    container.querySelector('#mfa-toggle').addEventListener('change', (e) => {
-      NEST.auth.updateAccountMfa(acc.id, e.target.checked);
-      ui.toast(e.target.checked ? 'MFA demo enabled for password login.' : 'MFA disabled.', 'sage');
-    });
-
     container.querySelector('#pw-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const res = await NEST.auth.updatePassword(acc.id, e.target.cur.value, e.target.next.value);
+      if (e.target.next.value !== e.target.confirm.value) {
+        ui.toast('Passwords do not match.', 'rose');
+        return;
+      }
+      const res = await NEST.auth.updatePassword(acc.id, '', e.target.next.value);
       if (!res.ok) { ui.toast(res.error, 'rose'); return; }
       e.target.reset();
       ui.toast('Password updated securely.', 'sage');

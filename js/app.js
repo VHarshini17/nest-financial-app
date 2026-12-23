@@ -231,8 +231,8 @@
       renderShell();
     });
 
-    const doLogout = () => {
-      NEST.auth.logout();
+    const doLogout = async () => {
+      await NEST.auth.logout();
       NEST.state.route = 'dashboard';
       boot();
     };
@@ -278,14 +278,28 @@
     renderShell();
   }
 
+  let authListenerBound = false;
+
   async function boot() {
-    await NEST.auth.ensureSeedAccounts();
-    const sess = NEST.auth.getSession();
+    if (NEST.sb && !authListenerBound) {
+      authListenerBound = true;
+      NEST.sb.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          NEST.auth.setRecoveryMode(true);
+          NEST.pages.auth(document.getElementById('app'), 'login');
+        }
+      });
+    }
+
+    const sess = await NEST.auth.restoreSession();
+    const root = document.getElementById('app');
+    if (NEST.auth.isRecoveryMode()) {
+      NEST.pages.auth(root, 'login');
+      return;
+    }
     if (sess) {
-      NEST.store.loadData();
       renderShell();
     } else {
-      const root = document.getElementById('app');
       NEST.pages.auth(root, 'login');
     }
   }
