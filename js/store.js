@@ -639,7 +639,7 @@
     try {
       const raw = localStorage.getItem(key);
       if (raw) {
-        cache[hhId] = JSON.parse(raw);
+        cache[hhId] = normalizeHouseholdData(JSON.parse(raw), hhId);
         return cache[hhId];
       }
     } catch (_) {}
@@ -671,6 +671,42 @@
     }, 150);
   }
 
+  function normalizeHouseholdData(raw, householdId) {
+    if (!raw || typeof raw !== 'object') return raw;
+    const d = { ...raw };
+    d.meta = {
+      householdId: householdId || d.meta?.householdId || '',
+      householdName: d.meta?.householdName || 'My Household',
+      currency: d.meta?.currency || 'INR',
+      isDemo: !!d.meta?.isDemo,
+      defaultMonth: d.meta?.defaultMonth || '2026-12',
+      createdAt: d.meta?.createdAt || new Date().toISOString()
+    };
+    d.notificationSettings = {
+      browserEnabled: false,
+      soundEnabled: true,
+      daysBefore: 3,
+      timeOfDay: '09:00',
+      repeatUnpaid: true,
+      ...(d.notificationSettings || {})
+    };
+    d.members = Array.isArray(d.members) ? d.members : [];
+    d.incomeEntries = (Array.isArray(d.incomeEntries) ? d.incomeEntries : []).map(ie => ({
+      ...ie,
+      month: ie.month || (ie.date ? ie.date.slice(0, 7) : d.meta.defaultMonth)
+    }));
+    d.expenses = (Array.isArray(d.expenses) ? d.expenses : []).map(ex => ({
+      ...ex,
+      month: ex.month || (ex.date ? ex.date.slice(0, 7) : d.meta.defaultMonth)
+    }));
+    d.loans = Array.isArray(d.loans) ? d.loans : [];
+    d.recurringPayments = Array.isArray(d.recurringPayments) ? d.recurringPayments : [];
+    d.savingsGoals = Array.isArray(d.savingsGoals) ? d.savingsGoals : [];
+    d.activityLog = Array.isArray(d.activityLog) ? d.activityLog : [];
+    d.notificationHistory = Array.isArray(d.notificationHistory) ? d.notificationHistory : [];
+    return d;
+  }
+
   async function loadFromCloud(householdId) {
     if (!NEST.sb || !householdId) return loadData();
     try {
@@ -681,8 +717,9 @@
         .maybeSingle();
 
       if (!error && row && row.data && row.data.meta) {
-        cache[householdId] = row.data;
-        localStorage.setItem(storageKey(householdId), JSON.stringify(row.data));
+        const normalized = normalizeHouseholdData(row.data, householdId);
+        cache[householdId] = normalized;
+        localStorage.setItem(storageKey(householdId), JSON.stringify(normalized));
         return cache[householdId];
       }
     } catch (err) {
